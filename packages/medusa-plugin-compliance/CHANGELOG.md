@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 (unreleased)
+
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 ## 0.1.3 (2026-11-09)
 
 - The setup guide marks "Connect the store" done once the storefront reads a GPSR record: GET /store/compliance/products/:id leaves `store_read_at` in the record metadata (at most once a day), the status counts `store_reads` and every product row carries `store_read_at`.

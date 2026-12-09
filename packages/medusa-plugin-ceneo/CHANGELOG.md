@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the Ceneo "C" in white on Ceneo orange, in place of the orange letter on a white tile.
 
 ## 0.1.0 (2026-12-08)

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the nexo wordmark of InsERT on a white tile.
 
 ## 0.3.0 (2026-11-11)

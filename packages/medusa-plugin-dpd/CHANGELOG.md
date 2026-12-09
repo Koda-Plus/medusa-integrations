@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the DPD cube in white on DPD red, in place of the cube drawn on a red gradient.
 
 ## 0.5.1 (2026-11-11)

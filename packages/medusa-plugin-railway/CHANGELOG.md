@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 ### Added
 
 - An admin page "Railway" (`/app/railway`): tiles (services, running fine, problems, errors of the last hour, the highest memory), the problems worst first, one card per service with the state of the latest deployment, the commit, the uptime of the serving deployment, instances, memory and volumes.

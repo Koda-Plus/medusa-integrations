@@ -60,7 +60,7 @@ export function ThreadPage({ id, preview, status, backHref }: { id: string; prev
 
   if (!thread) {
     return (
-      <SubpageHeader back={back} icon={<NegotiationsIcon width={28} height={28} />} title={detail.isError ? t("drawer.notFound") : t("queue.loading")}>
+      <SubpageHeader back={back} icon={<NegotiationsIcon width={30} height={30} />} title={detail.isError ? t("drawer.notFound") : t("queue.loading")}>
         {detail.isError ? <EmptyState icon={<ExclamationCircle />} title={errorMessage(detail.error)} /> : <KitLoading label={t("queue.loading")} />}
       </SubpageHeader>
     )
@@ -152,7 +152,7 @@ function ThreadBody({ thread, status, lang, back }: { thread: ThreadDto; status:
     <div className="flex flex-col gap-y-3">
       <SubpageHeader
         back={back}
-        icon={<NegotiationsIcon width={28} height={28} />}
+        icon={<NegotiationsIcon width={30} height={30} />}
         title={t("drawer.title", { ref: thread.ref })}
         badges={
           <>

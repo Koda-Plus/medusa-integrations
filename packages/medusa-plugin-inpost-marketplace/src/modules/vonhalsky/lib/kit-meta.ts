@@ -3,7 +3,7 @@
 export const KIT_META = {
   ns: "vonhalsky",
   pkg: "@koda-plus/medusa-plugin-inpost-marketplace",
-  version: "0.1.1",
+  version: "0.1.2",
   kit: "1.5.0",
   name: "InPost Von Halsky",
 } as const

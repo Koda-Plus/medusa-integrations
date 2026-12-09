@@ -34,6 +34,6 @@ export function DpdIcon({ width = 15, height = 15, ...props }: SVGProps<SVGSVGEl
 
 /** `page`: 28 px for the page header; `card`: 20 px for the order card. */
 export function DpdMark({ size = "page", className }: { size?: "page" | "card"; className?: string }) {
-  const px = size === "page" ? 28 : 20
+  const px = size === "page" ? 30 : 20
   return <DpdIcon width={px} height={px} className={clx("shrink-0", size === "page" ? "rounded-lg" : "rounded-md", className)} />
 }

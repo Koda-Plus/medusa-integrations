@@ -272,7 +272,7 @@ function Header({ status, fetching, lang, nav, onAction }: { status: StatusRespo
 
   return (
     <IntegrationHeader
-      icon={<FakturowniaIcon width={28} height={28} />}
+      icon={<FakturowniaIcon width={30} height={30} />}
       title={t("title")}
       featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-fakturownia", labels: community.featured }}
       badges={

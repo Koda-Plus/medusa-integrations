@@ -274,7 +274,7 @@ function Header({
 
   return (
     <IntegrationHeader
-      icon={<SubiektIcon width={28} height={28} />}
+      icon={<SubiektIcon width={30} height={30} />}
       title={t("title")}
       featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-subiekt-nexo", labels: community.featured }}
       badges={

@@ -3,7 +3,7 @@
 export const KIT_META = {
   ns: "compliance",
   pkg: "@koda-plus/medusa-plugin-compliance",
-  version: "0.1.3",
+  version: "0.1.4",
   kit: "1.5.0",
   name: "Compliance",
 } as const

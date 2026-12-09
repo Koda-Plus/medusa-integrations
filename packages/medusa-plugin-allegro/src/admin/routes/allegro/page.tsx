@@ -393,7 +393,7 @@ function Header({
 
   return (
     <IntegrationHeader
-      icon={<AllegroIcon width={28} height={28} />}
+      icon={<AllegroIcon width={30} height={30} />}
       title={t("title")}
       badges={
         <>

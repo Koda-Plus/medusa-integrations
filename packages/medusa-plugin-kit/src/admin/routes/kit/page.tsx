@@ -55,7 +55,7 @@ const KitPage = () => {
     <div className="flex flex-col gap-y-3">
       <Container className="divide-y p-0">
         <IntegrationHeader
-          icon={<KitIcon width={28} height={28} />}
+          icon={<KitIcon width={30} height={30} />}
           title={t("title")}
           badges={<ModeBadges status={s} />}
           description={t("subtitle")}

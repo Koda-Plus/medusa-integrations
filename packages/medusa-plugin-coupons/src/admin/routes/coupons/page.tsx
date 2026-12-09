@@ -175,7 +175,7 @@ const CouponsPage = () => {
     <div className="flex flex-col gap-y-3">
       <Container className="divide-y p-0">
         <IntegrationHeader
-          icon={<CouponsIcon width={28} height={28} />}
+          icon={<CouponsIcon width={30} height={30} />}
           title={t("title")}
           badges={
             <ModeBadge color="green" label={t("mode.live")} title={t("mode.label")}>

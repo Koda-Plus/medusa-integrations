@@ -237,7 +237,7 @@ function Header({ status, loading, lang, nav, onOpen }: { status: StatusResponse
 
   return (
     <IntegrationHeader
-      icon={<NegotiationsIcon width={28} height={28} />}
+      icon={<NegotiationsIcon width={30} height={30} />}
       title={t("title")}
       badges={
         <>

@@ -333,7 +333,7 @@ function Header({
 
   return (
     <IntegrationHeader
-      icon={<BaseLinkerIcon width={28} height={28} />}
+      icon={<BaseLinkerIcon width={30} height={30} />}
       title={t("title")}
       badges={
         status ? (

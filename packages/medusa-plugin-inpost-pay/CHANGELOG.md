@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 The first version: one-click checkout with the InPost mobile app (InPost Pay) for Medusa v2. Run `npx medusa db:migrate` after installing: one migration (`Migration20261018120000_inpostpay`) adds the baskets and the settings tables. Register the payment provider (`@koda-plus/medusa-plugin-inpost-pay/providers/inpostpay`, `id: "inpost-pay"`) under the payment module and enable it in the PLN region.
 
 ### Storefront

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the Kit "K" in near black on Kit blue, in place of the favicon of kit.com.
 
 ### Fixed

@@ -149,7 +149,7 @@ function Header({ status, nav, lang, hasOverview }: { status: StatusResponse | u
   }
   return (
     <IntegrationHeader
-      icon={<RailwayIcon width={28} height={28} />}
+      icon={<RailwayIcon width={30} height={30} />}
       title={t("title")}
       badges={
         status ? (

@@ -237,7 +237,7 @@ function Header({
 
   return (
     <IntegrationHeader
-      icon={<OlxIcon width={28} height={28} />}
+      icon={<OlxIcon width={30} height={30} />}
       title={t("title")}
       featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-olx", labels: community.featured }}
       badges={

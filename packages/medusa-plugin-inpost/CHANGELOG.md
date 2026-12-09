@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the InPost mark in white on InPost yellow.
 
 ## 0.4.0 (2026-11-11)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 (unreleased)
+
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 ## 0.1.1 (Unreleased)
 
 Found with InPost's integration team on stage (12 November 2026, claim CL-7ZK9D4D-1):

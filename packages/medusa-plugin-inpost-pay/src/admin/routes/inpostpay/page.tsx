@@ -150,7 +150,7 @@ function Header({ status, nav, lang }: { status: StatusResponse | undefined; nav
 
   return (
     <IntegrationHeader
-      icon={<InpostPayIcon width={28} height={28} />}
+      icon={<InpostPayIcon width={30} height={30} />}
       title={t("title")}
       badges={
         status ? (

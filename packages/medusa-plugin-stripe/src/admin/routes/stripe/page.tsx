@@ -188,7 +188,7 @@ function Header({ status, overview, lang, nav }: { status: StripeStatusResponse 
 
   return (
     <IntegrationHeader
-      icon={<StripeIcon width={28} height={28} />}
+      icon={<StripeIcon width={30} height={30} />}
       title={t("title")}
       badges={
         status ? (

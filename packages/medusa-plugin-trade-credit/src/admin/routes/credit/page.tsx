@@ -108,7 +108,7 @@ const CreditPage = () => {
     <div className="flex flex-col gap-y-3">
       <Container className="divide-y p-0">
         <IntegrationHeader
-          icon={<CreditIcon width={28} height={28} />}
+          icon={<CreditIcon width={30} height={30} />}
           title={t("title")}
           badges={
             s?.demo || store ? (

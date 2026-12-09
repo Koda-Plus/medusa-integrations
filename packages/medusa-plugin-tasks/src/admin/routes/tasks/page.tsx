@@ -305,7 +305,7 @@ function Header({ status, loading, lang, nav, onNew }: { status: StatusResponse 
 
   return (
     <IntegrationHeader
-      icon={<TasksIcon width={28} height={28} />}
+      icon={<TasksIcon width={30} height={30} />}
       title={t("title")}
       badges={
         !loading && status ? (

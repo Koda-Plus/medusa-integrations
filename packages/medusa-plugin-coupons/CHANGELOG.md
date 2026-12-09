@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 ## 0.2.0 (2026-11-11)
 
 The coupon's whole build in one form, copies, a pause from the list, and the store's own terms.

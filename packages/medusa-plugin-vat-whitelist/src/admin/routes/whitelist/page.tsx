@@ -76,7 +76,7 @@ const WhitelistPage = () => {
     <div className="flex flex-col gap-y-3">
       <Container className="divide-y p-0">
         <IntegrationHeader
-          icon={<WhitelistIcon width={28} height={28} />}
+          icon={<WhitelistIcon width={30} height={30} />}
           title={t("title")}
           featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-vat-whitelist", labels: community.featured }}
           badges={

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 (unreleased)
+
+### Changed
+
+- The plugin tile in the page header is 30 px, up from 28.
+
 ## 0.7.0 (2026-11-24)
 
 ### Added

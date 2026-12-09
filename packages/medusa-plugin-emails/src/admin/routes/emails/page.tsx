@@ -213,7 +213,7 @@ function Header({
 
   return (
     <IntegrationHeader
-      icon={<EmailsIcon width={28} height={28} />}
+      icon={<EmailsIcon width={30} height={30} />}
       title={t("title")}
       badges={
         status ? (
