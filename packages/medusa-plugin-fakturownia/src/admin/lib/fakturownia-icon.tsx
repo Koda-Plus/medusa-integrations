@@ -1,28 +1,33 @@
-import type { SVGProps } from "react"
+import { useId, type SVGProps } from "react"
 
 /**
- * The Fakturownia "F" card from fakturownia.pl (blue F, red and blue stripes), on a white tile with a thin border (rounded square, rx 40 on a
- * 192 viewBox, like the other Koda Plus icons). Since 2026-11-09 the original
- * logo replaces the white-on-colour tile of the Medusa integrations directory,
- * which did not look like the real brand. Shown in the admin sidebar, on the
- * plugin's page and in its widgets.
+ * The Fakturownia "F" in blue with its red dotted line, on a white tile with
+ * a thin border, so the tile stays visible on a light background.
  *
- * Fakturownia and its logo are trademarks of their owner, used here only to
- * identify the service this integration connects to.
+ * Since 8 December 2026 the panel shows the tile Koda Plus draws for the
+ * plugin itself (a 60 px PNG embedded as a data URI, so the plugin ships no
+ * raster files), clipped to the rounded square of the other Koda Plus icons
+ * (rx 40 on a 192 viewBox). Shown in the admin sidebar, on the plugin's page
+ * and in its widgets.
+ *
+ * Fakturownia and the Fakturownia logo are trademarks of their owner, used
+ * here only to identify the invoicing service this integration connects to.
  */
-const TILE = "<rect width=\"192\" height=\"192\" rx=\"40\" fill=\"#FFFFFF\"/><rect x=\"0.75\" y=\"0.75\" width=\"190.5\" height=\"190.5\" rx=\"39.25\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.1\" stroke-width=\"1.5\"/><g transform=\"translate(14.98 8.38) scale(5.2)\"><path d=\"M6.38974 4.49658C6.26796 4.74015 6.14618 4.96341 6.04469 5.20698H4.84717C4.96895 4.96341 5.07044 4.71985 5.21251 4.49658H6.38974Z\" fill=\"#EE1D25\"/><path d=\"M8.60214 4.49658C8.50066 4.74015 8.35858 4.96341 8.25709 5.20698H7.05957C7.18135 4.96341 7.28284 4.71985 7.42492 4.49658H8.60214Z\" fill=\"#0872B9\"/><path d=\"M10.8346 4.49658C10.7331 4.74015 10.591 4.96341 10.4895 5.20698H9.29199C9.41377 4.96341 9.51526 4.71985 9.65734 4.49658H10.8346Z\" fill=\"#EE1D25\"/><path d=\"M11.8902 4.49658H13.0675C12.9457 4.74015 12.8442 4.98371 12.7224 5.20698H11.5249C11.6264 4.96341 11.7482 4.71985 11.87 4.49658\" fill=\"#0872B9\"/><path d=\"M14.1432 4.49658H15.2799C15.1581 4.74015 15.0363 4.96341 14.9348 5.20698H13.7373C13.8388 4.96341 13.9606 4.71985 14.0824 4.49658\" fill=\"#EE1D25\"/><path d=\"M16.2945 4.49658H17.5123C17.3905 4.74015 17.2687 4.96341 17.1673 5.20698H15.9697C16.0915 4.98371 16.193 4.71985 16.3351 4.49658\" fill=\"#0872B9\"/><path d=\"M19.7452 4.49658C19.6234 4.74015 19.5016 4.96341 19.4002 5.20698H18.2026C18.3244 4.96341 18.4259 4.71985 18.568 4.49658H19.7452Z\" fill=\"#EE1D25\"/><path d=\"M21.8761 4.49658C21.7746 4.74015 21.6325 4.96341 21.531 5.20698H20.3335C20.4553 4.96341 20.5568 4.71985 20.6988 4.49658H21.8761Z\" fill=\"#0872B9\"/><path d=\"M24.1088 4.49658C24.0073 4.74015 23.8652 4.96341 23.7637 5.20698H22.5459C22.6677 4.96341 22.7692 4.71985 22.9112 4.49658H24.1088Z\" fill=\"#EE1D25\"/><path d=\"M26.3214 4.49658C26.1996 4.74015 26.0981 4.98371 25.9763 5.20698H24.7788C24.9006 4.96341 25.0021 4.71985 25.1239 4.49658H26.3214Z\" fill=\"#0872B9\"/><path d=\"M5.23281 28.4875H6.36945C6.24766 28.7311 6.12588 28.9544 6.0244 29.1979H4.84717C4.96895 28.9544 5.07044 28.7108 5.21251 28.4875\" fill=\"#EE1D25\"/><path d=\"M8.60214 28.4875C8.48036 28.7311 8.35858 28.9747 8.2368 29.1979H7.05957C7.18135 28.9544 7.28284 28.7108 7.42492 28.4875H8.60214Z\" fill=\"#0872B9\"/><path d=\"M10.8348 28.4875C10.7333 28.7311 10.6115 28.9544 10.4897 29.1979H9.3125C9.43428 28.9544 9.53577 28.7108 9.67785 28.4875H10.8348Z\" fill=\"#EE1D25\"/><path d=\"M13.0472 28.4875C12.9457 28.7311 12.8036 28.9544 12.7021 29.1979H11.5249C11.6467 28.9544 11.7685 28.7108 11.8902 28.4875H13.0472Z\" fill=\"#0872B9\"/><path d=\"M14.1432 28.4875H15.2596C15.1581 28.7311 15.016 28.9544 14.9145 29.1979H13.7373C13.8591 28.9544 13.9606 28.7108 14.1027 28.4875\" fill=\"#EE1D25\"/><path d=\"M16.2947 28.4875H17.5125C17.3907 28.7311 17.2689 28.9544 17.1675 29.1979H15.9902C16.112 28.9544 16.2135 28.7108 16.3556 28.4875\" fill=\"#0872B9\"/><path d=\"M19.7247 28.4875C19.6029 28.7311 19.4811 28.9747 19.3594 29.1979H18.1821C18.3039 28.9544 18.4054 28.7108 18.5475 28.4875H19.7247Z\" fill=\"#EE1D25\"/><path d=\"M21.8761 28.4875C21.7543 28.7108 21.6325 28.9747 21.5107 29.1979H20.3335C20.4553 28.9544 20.5568 28.7108 20.6988 28.4875H21.8761Z\" fill=\"#0872B9\"/><path d=\"M24.0887 28.4875C23.9872 28.7311 23.8654 28.9544 23.7436 29.1979H22.5664C22.6882 28.9544 22.7897 28.7108 22.9318 28.4875H24.0887Z\" fill=\"#EE1D25\"/><path d=\"M26.3214 28.4875C26.2199 28.7311 26.0778 28.9544 25.9763 29.1979H24.7788C24.9006 28.9747 25.0224 28.7108 25.1442 28.4875H26.3214Z\" fill=\"#0872B9\"/><path d=\"M11.7686 8.59645C11.7686 8.59645 11.7889 8.49496 11.8903 8.39348C11.9918 8.29199 12.1542 8.29199 12.1542 8.29199H21.4096C21.4096 8.29199 21.9374 8.41377 21.9374 9.10387C21.9374 9.79397 21.4096 9.83457 21.4096 9.83457H13.5547V16.0049H20.5369C20.5369 16.0049 21.0849 16.0455 21.0849 16.837C21.0849 17.6286 20.5369 17.6489 20.5369 17.6489H13.5547V24.4281C13.5547 24.4281 13.5953 25.0167 12.6819 25.0167C11.7889 25.0167 11.7686 24.4281 11.7686 24.4281V8.59645Z\" fill=\"#0872B9\"/></g>"
+const TILE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAACXBIWXMAABYlAAAWJQFJUiTwAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAABElJREFUeAHtml1sFFUUx/8zs7Mzu22XtWqklRSwQZrYFILVPpSA1g9aKaAgCUjSaPTBRDE8qOHNF2KCPhgTExsTVEizlRqMUrH1KxpiHySukMagtYiKBNkFarvd7sfs7FzP3qjBrnG/Zgcy3F8yD+fsnXv3vzN7z57/jsQIXEPIuMYQgt2OEOx2ihKcDh1EVJLoUHj8R8KEtOZtSKvfwjdnZnhuqnUlorofs1u383jPxz9BWjcAqTfEY+vsOZynOc7THNaPp3hu0ROHofSE0HdgnMfJF1/ma1z0BXj80ckLkO4+AKlrP6xcMTFNRFUNEa8O48goH7PiuU+hbHgHHXuOFiMFUjFlKfPhCKCqUJY1Q166BCfOxfHLVAKqLGP9bTcCiSSMw8M0xgvvQxvpY5QwdDwCXZXRurAWS27wwzoxDhaJ0hgP1K67EE+ZODQegYfG7mhvhEXrmO99APh88Kxsg9xwE4a/I8GUb6r3obWhDuz0aVjfT1CGQe19AGnTQij8O3SPhM0rFkLzFL5+UqV1OHe2JM3L5SYu+aR/5+YPyZuTBjAa8L/r/AeS+OHhcoRgu7Bs/qZYlj3zeVAlppMmHuwPI1irohKytH3fHNTwxrZW2EHVBI9SDR07GYVSp6EScruwGYlj26oGdN16PSqlaoL9XgWM6rRCddajSJibSqLkGvIXbDaNoL+yO+Vvqib4cuIk9pNnO6luonRoLwjoKlYtCsAOHBGMtIXO5iD8qoIrjTNlqcxbuRqIOux2hGC3IwS7HSHY7TgjmFo73VPeUpbNfowjPy2Veh09r4ep1Svt3c/OGRjZeSeCPjXnC9qCI4K91Dl9cepSGYYb0PPaMXz9fCfswhHBOfeRZSyUfHfyr4K9DYcjghNzGbywYTkyOfuiBKbJ8H9lcwu3d2Sb7mln2sOYgd333VLWxlXQ4y4RZ3Zpujrlmnp2d5aiDrsdIdjtCMFuRwh2O0Kw26ma4ISRhUzNAn9OI23CzF4dT1ZUTfAj7Y24Y1k9akyGxzctpz/EnOlTClG1h1pMauk8l7V0ObdDka/8n0ziKR63IwS7nTI8F1bYK7as+afk5/KnzUvkLWODSV1crTBNpPr3AUYK+lNPQtY09I+dIVOOYW1zPdoaa5CdmIR5LEyWDO3OfTvoFAuvHv0VKXIrd9+7FKoiI7VvP5DJwNt9P7C4CeGzMXz7Wwxeeu3RjkawmRmkB98Fkklou57m9s5Ln/8Mg+r5zjWLsYBKm3HofbB4HEpLC+SOdkxGEtwCNqj8PbO2qbAWVgSxTVvYhdoAm76nm8efTVxk6roBpvYOMnIUOVFFo0Nn6eERHq/e+xXTtg6xrr1jPDaOjLBITR2LBq77Z16sDzF0D7AvJy/xeKrtdhatWcBm+x7j8fY3jzN9y0HWsmuUx9kfJlhE1enQWHYmxnPSw0MMGwcZXQBWDKIsuR0h2O0IwW7nT3B9D9uZI5sCAAAAAElFTkSuQmCC"
 
 export function FakturowniaIcon({ width = 15, height = 15, ...props }: SVGProps<SVGSVGElement>) {
+  /* One clip id per rendered icon: two icons on a page must not share one. */
+  const id = `fakturownia-tile-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 192 192"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      {...props}
-      dangerouslySetInnerHTML={{ __html: TILE }}
-    />
+    <svg width={width} height={height} viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
+      <defs>
+        <clipPath id={id}>
+          <rect width="192" height="192" rx="40" />
+        </clipPath>
+      </defs>
+      <image href={TILE} width="192" height="192" clipPath={`url(#${id})`} />
+      <rect x="0.75" y="0.75" width="190.5" height="190.5" rx="39.25" fill="none" stroke="#000000" strokeOpacity="0.1" strokeWidth="1.5" />
+    </svg>
   )
 }

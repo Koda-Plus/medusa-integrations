@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the Base "b." in white on Base blue, in place of the wordmark on a white tile.
+
 ## 0.4.0 (2026-11-11)
 
 ### Removed

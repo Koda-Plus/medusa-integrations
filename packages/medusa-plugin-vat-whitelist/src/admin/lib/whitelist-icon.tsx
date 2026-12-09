@@ -1,31 +1,31 @@
-import type { SVGProps } from "react"
+import { useId, type SVGProps } from "react"
 
 /**
- * The VAT Whitelist tile as shown on the plugin's page in the Medusa
- * integrations directory (medusajs.com/integrations): a white shield with a
- * check on a violet gradient. Since 2026-10-28 the admin uses the same tile,
- * so the sidebar and this plugin's page match the directory listing. Colours
- * sampled from the directory's tile (top left #8D2CE2 to bottom right
- * #4A00E0, the check in #5E0DE1); the shield and the check are redrawn on the
- * 192 grid and rounded square (rx 40) of the other Koda Plus icons.
+ * The VAT Whitelist tile: a white magnifier with a check, on red.
+ *
+ * Since 8 December 2026 the panel shows the tile Koda Plus draws for the
+ * plugin itself (a 60 px PNG embedded as a data URI, so the plugin ships no
+ * raster files), clipped to the rounded square of the other Koda Plus icons
+ * (rx 40 on a 192 viewBox). Shown in the admin sidebar, on the plugin's page
+ * and in its widgets.
  */
-export const WHITELIST_COLOR = "#5E0DE1"
+const TILE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAACXBIWXMAABYlAAAWJQFJUiTwAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAABDZJREFUeAHtmjtMG0EQhsdRSrvHqTE1pEoBTk3oiEB0EYEOYZKKQEiHUNIhEB0YJRXBgg6TGlJDauweersn++ty4m5u17u3u0fw45cQcH7cfbszszOzm7t/NX5PfaRn1GcaAPe6BsC9rgFwr+s5ZamREtHoKNGLIlE+H3/t9pao2SS6aQZ/P5L8A78cI3ozSVSeICrkzT7TaBBd/SH6WcscPuct0wLownzw20Vn50QHh5mBuwMXhblurLmDcu1XA3DPcgOG2W6sq0231Sa6uAxm6+7u4Tr8GQNVGu48UDD11c9eZ9seeFGY78J7+WuAhD9eXZNWGCwMHL6rOJR8/VYM1FLFG7QdsAoWgJtbwUPaaGpSDu4ROj0wZuPbVvL69q6Y1WNyFmBXBNzrifh1QL+bD9zEQekSD/jdh0r8Gh4Ao+8DFgLYp/VkwMJAIF44Kh3wynLS3JaWzXw1rRClEQeignVhjXeQOTBuxM1sX8xCo0mZaXtHZGKN+LWPFfOERiJz4EUWpBCJD6qUuWDeUb/FkjY7Q7YyA8ZayU0Zo/8Ygk8fs/gwN0u2MgPmfoP0z3bpUX0/0lIERZmOaslZtszszIDLzHfr5+RNWNO/rAcu86Mq98+2gK3X49fK42QjPTBGMvoQmFlfUZknMJi5McXMXfyO/18uk430wMh3o2o0yItk2RoGU/X9PFojplhEaz0wD1Y3GuBCQe2LoWSw8NHVNXVsgFnz1DJfoLTSAyc6FR2CFcz/RETUU/GztyOfARUsEhjdms7vLSs2NPLb00KkDSEBz6FdYD3JLzD3v1LpAfoJwEJ+e1pINRE9o6YG6JNa0rz/Ayykn2HuNyPD6ve2/0Hwz/iCxeB1ejYDpQfmN5W9XwYdyhYWkT86cLKobSA98DVLMngiIpMK2sWMx0bj/9/Y5QNmM8xH0qQm5dCuPjvF7olqzUJmUZrnzjy3Vgmw06KUmxbVzdsZe1iYMy8WMgU+Yp2HcHfBVLAQl14UOi1RIZe3rNbMgBEgztgsO3YejCXrtDg06M0TD3Q3eE36dYsylaxpCFN2qNbMgWWdh3A/KQsBVpaPO3Za0qWWyKT46KJwX6mQV4WwibbSrnOnJX0uLdtZmBMR+LSmLwtNhOXne1VeCbVb5Cq7rRY8zN6u/KHQT67/Sp8FmW63YsDP7FtM9ptpnaAhPNTlZbDR3VLMDCxiYjyIwmmacg7QbtulgEXJN6VZk1E2RiM8AtFQsfOyhvdj+YEZy7ZYLKH9nABQ7frZiu9C4vs9Qee8Hi51BQfowaF8nfUEncvkNG2YeqLjOdKhnITZwtyRTKANqwt0HqBzmR8fVvmrrAozkSN0rivPS6ugsU+tSTu78yQeZnJTkscbVHDde/RQBm2wK5Lt0cOsBWgEPjQkcCyKnxiQqDt92EGD48O9rgFwr2sA3OvqO+C/71nDztkX9a8AAAAASUVORK5CYII="
+
+/** The red of the tile, for accents that have to match the icon. */
+export const WHITELIST_COLOR = "#FF383C"
 
 export function WhitelistIcon({ width = 15, height = 15, ...props }: SVGProps<SVGSVGElement>) {
+  /* One clip id per rendered icon: two icons on a page must not share one. */
+  const id = `whitelist-tile-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   return (
     <svg width={width} height={height} viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <defs>
-        <linearGradient id="kp-whitelist-tile" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#8D2CE2" />
-          <stop offset="1" stopColor="#4A00E0" />
-        </linearGradient>
+        <clipPath id={id}>
+          <rect width="192" height="192" rx="40" />
+        </clipPath>
       </defs>
-      <rect width="192" height="192" rx="40" fill="url(#kp-whitelist-tile)" />
-      <path
-        fill="#FFFFFF"
-        d="M96 45L135.5 56.4Q141 58 141 63.6V101Q141 128.5 96 146Q51 128.5 51 101V63.6Q51 58 56.5 56.4Z"
-      />
-      <path d="M80 100L90 109.5L112.5 80.5" stroke={WHITELIST_COLOR} strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round" />
+      <image href={TILE} width="192" height="192" clipPath={`url(#${id})`} />
     </svg>
   )
 }

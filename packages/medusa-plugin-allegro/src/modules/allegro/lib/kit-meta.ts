@@ -3,7 +3,7 @@
 export const KIT_META = {
   ns: "allegro",
   pkg: "@koda-plus/medusa-plugin-allegro",
-  version: "0.4.0",
+  version: "0.4.1",
   kit: "1.5.0",
   name: "Allegro",
 } as const

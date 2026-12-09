@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+### Changed
+
+- New plugin tile: a white magnifier with a check on red, in place of the shield on a violet gradient; `WHITELIST_COLOR` follows the tile (#FF383C).
+
 ## 0.2.0 (2026-11-04)
 
 ### Added

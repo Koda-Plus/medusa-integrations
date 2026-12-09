@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 (unreleased)
+
+### Changed
+
+- New plugin tile: the DPD cube in white on DPD red, in place of the cube drawn on a red gradient.
+
 ## 0.5.1 (2026-11-11)
 
 - No "Add your store" button in the page header any more (kit 1.5.0).

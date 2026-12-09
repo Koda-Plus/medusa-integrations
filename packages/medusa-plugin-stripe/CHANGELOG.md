@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the Stripe "S" in white on Stripe blurple.
+
 ## 0.4.0 (2026-11-11)
 
 ### Added

@@ -3,7 +3,7 @@
 export const KIT_META = {
   ns: "ceneo",
   pkg: "@koda-plus/medusa-plugin-ceneo",
-  version: "0.1.0",
+  version: "0.1.1",
   kit: "1.5.0",
   name: "Ceneo",
 } as const

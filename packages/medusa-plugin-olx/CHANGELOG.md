@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the OLX wordmark in dark teal on OLX aqua.
+
 ## 0.3.0 (2026-11-11)
 
 ### Removed

@@ -2,6 +2,10 @@
 
 ## 0.2.3 (unreleased)
 
+### Changed
+
+- New plugin tile: the Kit "K" in near black on Kit blue, in place of the favicon of kit.com.
+
 ### Fixed
 
 - The sample account of demo mode is named in the admin's language ("Demo account (sample data)", "Konto demo (przykładowe dane)"); the English admin showed the Polish name.

@@ -1,6 +1,6 @@
 {
   "name": "@koda-plus/medusa-plugin-ceneo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ceneo by Koda Plus: the Ceneo XML offer feed from the Medusa catalog with Ceneo categories, attributes and a problem list per variant, Zaufane Opinie (trusted reviews) with checkout consent, Kup Teraz orders imported as Medusa orders with confirmation and shipment back, CPC bids and promotion texts with plans and caps. Demo mode.",
   "author": {
     "name": "Koda Plus",

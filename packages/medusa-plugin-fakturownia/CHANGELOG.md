@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the Fakturownia "F" with its red dotted line on a white tile.
+
 ## 0.4.0 (2026-11-11)
 
 ### Added

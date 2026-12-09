@@ -1,28 +1,31 @@
-import type { SVGProps } from "react"
+import { useId, type SVGProps } from "react"
 
 /**
- * The Base wordmark (dark letters, blue dot) as Base shows it, on a white tile with a thin border (rounded square, rx 40 on a
- * 192 viewBox, like the other Koda Plus icons). Since 2026-11-09 the original
- * logo replaces the white-on-colour tile of the Medusa integrations directory,
- * which did not look like the real brand. Shown in the admin sidebar, on the
- * plugin's page and in its widgets.
+ * The Base "b." in white on Base blue #2F7DFF.
+ *
+ * Since 8 December 2026 the panel shows the tile Koda Plus draws for the
+ * plugin itself (a 60 px PNG embedded as a data URI, so the plugin ships no
+ * raster files), clipped to the rounded square of the other Koda Plus icons
+ * (rx 40 on a 192 viewBox). Shown in the admin sidebar, on the plugin's page
+ * and in its widgets.
  *
  * BaseLinker, Base and their logos are trademarks of their owner, used here
  * only to identify the service this integration connects to.
  */
-const TILE = "<rect width=\"192\" height=\"192\" rx=\"40\" fill=\"#FFFFFF\"/><rect x=\"0.75\" y=\"0.75\" width=\"190.5\" height=\"190.5\" rx=\"39.25\" fill=\"none\" stroke=\"#000000\" stroke-opacity=\"0.1\" stroke-width=\"1.5\"/><image href=\"data:image/png;base64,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\" x=\"26.00\" y=\"75.58\" width=\"140\" height=\"40.83\"/>"
+const TILE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAACXBIWXMAABYlAAAWJQFJUiTwAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAAAs5JREFUeAHtmj8sBEEUxt+JgkLQoaJC5U80dKejuIRGQicK0SmUFFoJnShER6KSaHSu1EjoUFEdHckl6M59NyY262Z2Zu/NZTM3v+Syzv7Jfjsz733v3ebGtisVaiHaqMUIgn0nCPadINh3gmDfaSdLdhfV+26fiS7vKNNYCy6M6/dnXXBYw74TBPtOEOw7QbDvWBsPG7o6iIb7iPKj1W0/0UCP+H/pg6j8LZxZ8UF8bxZOBEPoyrT44O84Unh+hGhrrir8hejoWmxdwy4YI3qw/CfKhKlBouNVYUv3rsTou4J1DQ90ixu3ERulMEF0vpH+fBNYBU8N1Z/CNkAsHlqj11GRySgN0bsL5ITMpiVEdqxtbpoiGNH38l58bCLxep7YcZqHj4pEpzf/oy6mLAJUkiDEBIwyZ7pyMsIQuHYiBNdLMTAa2Ld0mJyCCpPEihPBm2dmo/L0Jo7VAXPCCbtgmAebKVhb35o+GNITZ15mF4ypaktS4w/ujQtWwZiiaQoBjLLuvK5OYoNVcCMeuFkVE6/gL8o8vMVDL6XGlXeOwyoYwSXNjSMK6wJT6Z3YYI/SKPq5z0EwjCO7Kfjpx8Zzs1tL3DzSjGkQwujqBENsPBjieNjS6GyS7i0pxbGPMG7CtAkga18d6HlFgVC0heJLR5aUSf7cibWUQlAgqJBtnaQHEx0xnJMkCPt1U9xZtRR94rUp/ht40L3Ex2TdxZfGygwZgYJDZW+dlocAwtPUtVi3cZtqajF1DzOzHQ90L124r8xYyyiqaGuaj59e1ftYBRcf01VLUXC+6hqmr1PgPlQ4KQ/R7bCdjjhedklU1PpiCaLRUtIdYx20dELKn2KLCDm/L1zQ+qw+9cgGgOno7VyIpVPPrEAs1r6OXDNeEEd0rfnlfvEdaxEPrp6LMgXXQzRGwYLrYRqbXCsX3oj3nCDYd4Jg3wmCfScI9p0ffvXcxfuk21AAAAAASUVORK5CYII="
 
 export function BaseLinkerIcon({ width = 15, height = 15, ...props }: SVGProps<SVGSVGElement>) {
+  /* One clip id per rendered icon: two icons on a page must not share one. */
+  const id = `baselinker-tile-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 192 192"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      {...props}
-      dangerouslySetInnerHTML={{ __html: TILE }}
-    />
+    <svg width={width} height={height} viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
+      <defs>
+        <clipPath id={id}>
+          <rect width="192" height="192" rx="40" />
+        </clipPath>
+      </defs>
+      <image href={TILE} width="192" height="192" clipPath={`url(#${id})`} />
+    </svg>
   )
 }

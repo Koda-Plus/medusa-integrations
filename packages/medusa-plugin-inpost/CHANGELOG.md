@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the InPost mark in white on InPost yellow.
+
 ## 0.4.0 (2026-11-11)
 
 - InPost returns on the InPost Returns API (InPost Group developer portal, the current "Szybkie Zwroty"). The store creates the return of an order and InPost answers with a short drop-off code the customer types at any Paczkomat (nothing to print) or, without the code, a label. New options `returnsClientId`, `returnsClientSecret`, `returnsOrganizationId` (a UUID, not the ShipX organization id), `returnsEnvironment` (`stage` or `production`, `stage` by default with `sandbox: true`), `returnsWriter` (a hard switch, off by default, on in demo mode) and `returnExpirationDays` (7 to 90). A new writer, "Returns in InPost", armed per mode in Settings.

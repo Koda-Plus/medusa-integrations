@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+### Changed
+
+- New plugin tile: the Ceneo "C" in white on Ceneo orange, in place of the orange letter on a white tile.
+
 ## 0.1.0 (2026-12-08)
 
 ### Added

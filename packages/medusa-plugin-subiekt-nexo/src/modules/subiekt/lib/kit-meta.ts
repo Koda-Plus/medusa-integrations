@@ -3,7 +3,7 @@
 export const KIT_META = {
   ns: "subiekt",
   pkg: "@koda-plus/medusa-plugin-subiekt-nexo",
-  version: "0.3.0",
+  version: "0.3.1",
   kit: "1.5.0",
   name: "Subiekt nexo",
 } as const

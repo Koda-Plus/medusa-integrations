@@ -1,40 +1,34 @@
-import type { SVGProps } from "react"
+import { useId, type SVGProps } from "react"
 
 /**
- * InPost Von Halsky: InPost's crescent with its five rays in yellow (#FFCC05),
- * the mark of the "InPost Von Halsky" logo, on the violet of Von Halsky's own
- * graphics on inpost.pl (#A200BB to #560064, sampled from the launch banner of
- * https://inpost.pl/en/news-inpost-von-halsky-new-sales-channel-your-online-shop),
- * so it reads as InPost and still differs from the InPost plugin's yellow
- * tile. The crescent paths are those of InPost's logo
- * (https://inpostpay.pl/themes/custom/inpost_pay/public/build/images/icons/InPostPay_logo.svg),
- * unchanged, centred in the frame of the other Koda Plus icons (a rounded
- * square, rx 40 on a 192 viewBox). Since 2026-10-28; before, the plugin had a
- * generic shopping-bag mark.
+ * The InPost mark in yellow on the violet of InPost Von Halsky.
  *
- * InPost, Von Halsky and their logos are trademarks of their owner, used here
+ * Since 8 December 2026 the panel shows the tile Koda Plus draws for the
+ * plugin itself (a 60 px PNG embedded as a data URI, so the plugin ships no
+ * raster files), clipped to the rounded square of the other Koda Plus icons
+ * (rx 40 on a 192 viewBox). Shown in the admin sidebar, on the plugin's page
+ * and in its widgets.
+ *
+ * InPost, Von Halsky and their logos are trademarks of InPost S.A., used here
  * only to identify the marketplace this integration connects to.
  */
-export const VONHALSKY_COLOR = "#A200BB"
+const TILE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAACXBIWXMAABYlAAAWJQFJUiTwAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAABBdJREFUeAHtWj9ME1Ec/lUdQF1aiWiBhRoYBDUKiSWBQRAXUTaJaMRBE01MFBYTNTHGGBcxcWFxgEGDTBBYqOAAiR1gQIEBk3ZBSCQCi1o2fd+jj7w7IFDv7veatl9C4K5Hc9/7/f/e83WcjvylLMIeyjLkCGc6coQzHSyEa+v7yX/oB6UDWAgvzpfSnY6HaUGahXDs2wlaXS5MC9JsMTzxuYECgixI5+//TabARngy2iAtDdKNF9+RKbBm6d7uB5T4c0AmsVDZVzIBVsKI44G+2/Lvxqb3ZALsdXgyep4ig63SwiasvI8MIDLUSonEQQqVT8u45oQRwsD46GXK2yJb417lqSgFi+NyQfLzf9GKCIWZqbNycVDTncARYbxcdfgjLX4vpdhc6pZaEwlMAfW5rn6AqsT3oWwhuY2PNtPYp2bLc07hiDBeJDZXSW13n0tLzH6pobHRS8IKoV1/BxatTmRtvVSB6LBwezeJKvjcUDz8yYYikOyikJiGB6/KrLzT/2Gxiopj8hpW7e3poFnhvl5hb83R60/JIdZEAoJVAH/Bksy+cE/y0bZJSS1S4ZF5eY04ffvmGcU9TmKuEFYAuZmpsHTpYEmcKkTyQTzOzZ6xPGf3CKDr1UuRC3YfCv8L17M03HgyWihbyaBwVWTa4yejIr7DG8+0tL22kEUzwkEW8LQsgYSdSFV4xNJw4HMVDhxg77Qam6yDQ2/3feIEK2FYV3fl9UaCx5UVWAlX14xYridEnHODjTCytX1YQNPCDTbCwZKY5RpNxk6NiRdgIxwILFmuTZAFUi5LapopLZumItFcoIdWwhxIoGPCRLMgB4rKDWL+Aqt4Z0rMS9nCIJgnfvAb0F8c95GFsSj4HDOvQsI2CGwV0xzwcW2XVouSdKWt03IP3oCWktO92WJ4ZfnwpntKtuW0NBvh7XplRRr9NQfYJB7EMDor3ZrqHgYNTFkcYNW0oEvZB4furifECdbWEkqInq1NSLWshEE2MnTNco9bkPeUMNpJ+7YK5Fld9sFneIYLrhNG04GZ99GLm9T++J4Q6OKbdC3sMa1otReKpb3X9gquNh4gWnuuf0NXxg7DdmqGXdfiakJck2l1uRUWhRV3I9PqpLFIH3raPS1RjglDqMNLA8jCakskFcCldelH7jiIWPfC2o4Jo0dG27ggaqqTnQJY+4IgXpVUReDiCAl94nIDPpNnLVWs60DSqxCy7jGRvSHqw4PQoMBzZoTUu/rTGXljhGFJxC72ijlh5GAa4rXlRqc86MINdsK1yZ1CdZSJG6yE/doJnoG+W2QCrITVGS2UL24BXoGNsNp1QLnB3rEpsBFGojKhYdnBQjhUvj4tmSYLsBDGiZx0IAuwSDyc+787IXciPtORI5zpyDrC/wDCbdpK4rZdkwAAAABJRU5ErkJggg=="
+
+/** The violet of the tile, for accents that have to match the icon. */
+export const VONHALSKY_COLOR = "#7332BA"
 
 export function VonHalskyIcon({ width = 15, height = 15, ...props }: SVGProps<SVGSVGElement>) {
+  /* One clip id per rendered icon: two icons on a page must not share one. */
+  const id = `vonhalsky-tile-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   return (
     <svg width={width} height={height} viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <defs>
-        <linearGradient id="kp-vonhalsky-tile" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-          <stop stopColor={VONHALSKY_COLOR} />
-          <stop offset="1" stopColor="#560064" />
-        </linearGradient>
+        <clipPath id={id}>
+          <rect width="192" height="192" rx="40" />
+        </clipPath>
       </defs>
-      <rect width="192" height="192" rx="40" fill="url(#kp-vonhalsky-tile)" />
-      <g fill="#FFCC05" transform="translate(59.11 38.83) scale(1.9546)">
-        <path d="M13.7342 29.3001C13.7342 29.3001 10.6587 30.4953 6.8671 30.4953C3.07551 30.4953 0 29.3001 0 29.3001C0 29.3001 3.07551 28.1049 6.8671 28.1049C10.6587 28.1152 13.7342 29.3001 13.7342 29.3001Z" />
-        <path d="M23.2331 11.7794C23.2331 11.7794 20.5027 9.9403 18.3854 6.85448C16.2629 3.76867 15.5469 0.595276 15.5469 0.595276C15.5469 0.595276 18.2772 2.4344 20.3945 5.52022C22.5119 8.61634 23.2331 11.7794 23.2331 11.7794Z" />
-        <path d="M16.2791 19.3471C16.2791 19.3471 12.9975 18.9762 9.63864 17.2298C6.29009 15.4782 4.13672 13.0106 4.13672 13.0106C4.13672 13.0106 7.4183 13.3815 10.7771 15.1279C14.136 16.8743 16.2791 19.3471 16.2791 19.3471Z" />
-        <path d="M23.2331 46.7486C23.2331 46.7486 20.5027 48.5877 18.3854 51.6735C16.2681 54.7594 15.5469 57.9327 15.5469 57.9327C15.5469 57.9327 18.2772 56.0936 20.3945 53.0078C22.5119 49.922 23.2331 46.7486 23.2331 46.7486Z" />
-        <path d="M16.2791 39.1912C16.2791 39.1912 12.9975 39.5621 9.63864 41.3085C6.29009 43.06 4.13672 45.5276 4.13672 45.5276C4.13672 45.5276 7.4183 45.1567 10.7771 43.4103C14.136 41.6639 16.2791 39.1912 16.2791 39.1912Z" />
-        <path d="M24.2533 35.0389C26.7312 41.3754 30.6979 45.9191 37.8072 46.9958C37.0035 47.104 36.1792 47.171 35.3292 47.1813C25.263 47.2225 17.0668 39.2478 17.0255 29.367C16.9843 19.4862 25.1033 11.4342 35.1644 11.3879C36.0659 11.3879 36.9468 11.4445 37.8072 11.563C29.6676 12.5727 24.243 18.8886 23.1663 26.9303C22.816 31.8346 28.5239 33.4831 28.5239 33.4831C28.5239 33.4831 26.1954 35.0029 24.2533 35.0389Z" />
-      </g>
+      <image href={TILE} width="192" height="192" clipPath={`url(#${id})`} />
     </svg>
   )
 }
