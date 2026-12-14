@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: a white box on green, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `PACKAGING_COLOR` follows the tile (#00A671).
 
 ## 0.1.1 (2026-10-18)
 

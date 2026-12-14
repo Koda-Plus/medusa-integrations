@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: a white ticket with a percent sign on rose, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `COUPONS_COLOR` follows the tile (#EA4361).
 
 ## 0.2.0 (2026-11-11)
 

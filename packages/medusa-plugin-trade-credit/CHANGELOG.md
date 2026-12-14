@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: white coins on green, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `CREDIT_COLOR` follows the tile (#4CA200).
 
 ## 0.2.1 (2026-11-11)
 

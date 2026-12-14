@@ -5,7 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
-- New plugin tile: a white magnifier with a check on red, in place of the shield on a violet gradient; `WHITELIST_COLOR` follows the tile (#FF383C).
+- New plugin tile: a white magnifier with a check on violet, in place of the shield on a violet gradient; `WHITELIST_COLOR` follows the tile (#826FFC).
 
 ## 0.2.0 (2026-11-04)
 

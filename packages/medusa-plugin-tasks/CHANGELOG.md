@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: a white checklist on olive green, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `TASKS_COLOR` follows the tile (#998D00).
 
 ## 0.3.0 (2026-11-11)
 

@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: a white envelope on pink, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `EMAILS_COLOR` follows the tile (#D949A5).
 
 ## 0.7.0 (2026-11-24)
 

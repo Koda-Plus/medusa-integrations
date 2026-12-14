@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: two white speech bubbles on violet, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `NEGOTIATIONS_COLOR` follows the tile (#B65ADC).
 
 ## 0.2.0 (2026-11-11)
 

@@ -5,6 +5,7 @@
 ### Changed
 
 - The plugin tile in the page header is 30 px, up from 28.
+- New plugin tile: white scales on teal, the mark Koda Plus draws for the module, in place of the SVG the plugin drew itself; `COMPLIANCE_COLOR` follows the tile (#00A1A1).
 
 ## 0.1.3 (2026-11-09)
 
