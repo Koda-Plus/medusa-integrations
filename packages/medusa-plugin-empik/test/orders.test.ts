@@ -177,7 +177,7 @@ test("writes: a step Empik already took is not sent again, one it cannot take is
   let w: EmpikWrites = {}
   for (let i = 0; i < 5; i++) w = afterWriteFailure(w, "no", "t", true)
   assert.equal(nextWrite(row({ empik_writes: { ...w, shipment } })), null)
-  assert.match(String(w.attention), /refused this write 5 times/)
+  assert.match(String(w.attention), /^write_refused\|/)
 })
 
 test("shipment: the carrier from the map, the name or the delivery type; a partial shipment waits", () => {

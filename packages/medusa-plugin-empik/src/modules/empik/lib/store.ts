@@ -147,12 +147,13 @@ export async function countReturns(svc: EmpikServiceLike): Promise<number> {
 
 /**
  * The orders that wait for a person: held ones, imports that ran out of
- * attempts, and those Empik asks about while the plugin has a question (no
- * stock, an unknown SKU).
+ * attempts, those Empik asks about while the plugin has a question (no
+ * stock, an unknown SKU), and imported ones with a note (a missing parcel
+ * number, a part cancelled on Empik).
  */
 export function waitingFilter(): Record<string, unknown> {
   return {
-    $or: [{ state: "held" }, { state: "failed", attempts: { $gte: IMPORT_MAX_ATTEMPTS } }, { state: "new", empik_state: ACCEPTANCE_STATE, problems: { $ne: null } }],
+    $or: [{ state: "held" }, { state: "failed", attempts: { $gte: IMPORT_MAX_ATTEMPTS } }, { state: "new", empik_state: ACCEPTANCE_STATE, problems: { $ne: null } }, { state: "imported", empik_writes: { attention: { $ne: null } } }],
   }
 }
 

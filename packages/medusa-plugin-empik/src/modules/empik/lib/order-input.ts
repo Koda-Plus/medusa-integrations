@@ -207,7 +207,8 @@ export const date = (v: string | null): Date | null => {
 
 /** The columns of `empik_order` for an order. Personal data never reaches them. */
 export function rowOf(o: EmpikOrder): Record<string, unknown> {
-  const lines = liveLines(o)
+  /* A cancelled order keeps its lines, so a person still sees what it was. Its units count nowhere (takenUnits). */
+  const lines = DEAD_STATES.includes(o.state ?? "") ? o.lines.filter((l) => l.quantity > 0) : liveLines(o)
   return {
     empik_order_id: o.id,
     empik_state: o.state,
@@ -491,6 +492,13 @@ export function isPaid(order: Pick<EmpikOrder, "state" | "cod" | "unpaid">): boo
 
 /* ---- what Empik learns -------------------------------------------------- */
 
+/** Why a person must look at an imported order. The admin has the sentence in both languages. */
+export const NOTES = ["no_tracking", "part_canceled", "total_differs", "cancel_fulfilled", "cancel_refused", "canceled_after_shipping", "shipped_after_cancel", "write_refused"] as const
+export type Note = (typeof NOTES)[number]
+
+/** `empik_writes.attention`: the note, then its detail (a SKU, an error of Empik) after a bar. */
+export const noteOf = (note: Note, detail = ""): string => (detail ? `${note}|${detail.slice(0, 300)}` : note)
+
 export interface EmpikShipment {
   tracking: string | null
   carrier_code: string | null
@@ -563,7 +571,7 @@ export function afterWrite(w: EmpikWrites | null, done: "cancel" | "tracking" | 
 
 export function afterWriteFailure(w: EmpikWrites | null, message: string, at: string, countsAttempt: boolean): EmpikWrites {
   const attempts = (w?.attempts ?? 0) + (countsAttempt ? 1 : 0)
-  return { ...(w ?? {}), error: message.slice(0, 500), error_at: at, attempts, attention: attempts >= WRITE_MAX_ATTEMPTS ? `Empik refused this write ${attempts} times: ${message.slice(0, 300)}` : (w?.attention ?? null) }
+  return { ...(w ?? {}), error: message.slice(0, 500), error_at: at, attempts, attention: attempts >= WRITE_MAX_ATTEMPTS ? noteOf("write_refused", message) : (w?.attention ?? null) }
 }
 
 /** The keys of `after` that differ from `before` (removed keys as null): what a merge must write. */
@@ -638,7 +646,7 @@ export type CancelDecision = { kind: "cancel" } | { kind: "already" } | { kind: 
 export function cancelDecision(empikState: string | null, medusa: { status: string | null; fulfilled: boolean } | null): CancelDecision {
   if (!DEAD_STATES.includes(empikState ?? "") || !medusa) return { kind: "none" }
   if (medusa.status === "canceled") return { kind: "already" }
-  if (medusa.fulfilled) return { kind: "attention", reason: "Cancelled on Empik after a fulfillment in Medusa: handle the return by hand." }
+  if (medusa.fulfilled) return { kind: "attention", reason: noteOf("cancel_fulfilled") }
   return { kind: "cancel" }
 }
 

@@ -25,6 +25,13 @@ export function EmpikStateBadge({ state }: { state: string | null }) {
   return state ? <ToneBadge>{t(`orders.empikState.${state}`, { defaultValue: state })}</ToneBadge> : null
 }
 
+/** A note of the plugin (`code|detail`) as a sentence. */
+function NoteText({ note }: { note: string }) {
+  const { t } = useTranslation("empik")
+  const [code, ...detail] = note.split("|")
+  return <>{t(`orders.note.${code}`, { detail: detail.join("|"), defaultValue: note })}</>
+}
+
 /** What Empik learned about the order, its returns, and what waits for a person. */
 export function OrderWrites({ order }: { order: OrderDto }) {
   const { t } = useTranslation("empik")
@@ -48,7 +55,7 @@ export function OrderWrites({ order }: { order: OrderDto }) {
       ))}
       {w.attention ? (
         <Text size="xsmall" className="w-full break-words text-ui-tag-orange-text">
-          {w.attention}
+          <NoteText note={w.attention} />
         </Text>
       ) : w.error ? (
         <Text size="xsmall" className="w-full break-words text-ui-fg-muted">
@@ -178,7 +185,7 @@ export function OrdersSection({ status }: { status: StatusResponse }) {
                 </Text>
                 {o.delivery?.name || o.shipBy ? (
                   <Text size="xsmall" className="text-ui-fg-muted">
-                    {[o.delivery?.name, o.delivery?.point, o.shipBy && o.state !== "ignored" && !o.writes?.shipment?.sent_at ? t("orders.shipBy", { date: new Date(o.shipBy).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" }) }) : null].filter(Boolean).join(", ")}
+                    {[o.delivery?.name, o.delivery?.point, o.shipBy && o.state !== "ignored" && !DEAD.includes(o.empikState ?? "") && !o.writes?.shipment?.sent_at ? t("orders.shipBy", { date: new Date(o.shipBy).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" }) }) : null].filter(Boolean).join(", ")}
                   </Text>
                 ) : null}
                 {o.problems.map((p) => (

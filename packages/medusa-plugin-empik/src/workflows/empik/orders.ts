@@ -52,6 +52,7 @@ import {
   mergeReturn,
   nextAttemptAt,
   nextWrite,
+  noteOf,
   parseOrder,
   parseReturn,
   rowOf,
@@ -163,7 +164,7 @@ async function storeOrder(scope: Scope, svc: EmpikServiceLike, order: EmpikOrder
   await svc.updateEmpikOrders([{ id: row.id, ...patch }])
   /* Empik took a part of an order back that the store already has: the parcel must not go out whole. */
   const less = row.medusa_order_id && !DEAD_STATES.includes(order.state ?? "") && !SHIPPED_STATES.includes(order.state ?? "") ? shrunkLines(Array.isArray(row.lines) ? (row.lines as StoredLine[]) : null, data.lines as StoredLine[]) : null
-  if (less) await mergeWrites(sqlOf(scope), row.id, { attention: `Empik cancelled a part of this order (${less}): change the Medusa order before you ship it.` })
+  if (less) await mergeWrites(sqlOf(scope), row.id, { attention: noteOf("part_canceled", less) })
 }
 
 export async function runEmpikOrderRead(scope: Scope, client: EmpikClient, svc: EmpikServiceLike, now: number): Promise<number> {
@@ -310,7 +311,7 @@ export async function runEmpikImport(scope: Scope, client: EmpikClient, svc: Emp
         }
         unrecorded = null
         if (Math.abs(built.total - order.total) >= 0.02) {
-          await mergeWrites(sql, row.id, { attention: `The Medusa order adds up to ${built.total.toFixed(2)}, Empik says ${order.total.toFixed(2)}: compare them.` })
+          await mergeWrites(sql, row.id, { attention: noteOf("total_differs", `${built.total.toFixed(2)} / ${order.total.toFixed(2)}`) })
         }
       } else if (DEAD_STATES.includes(order.state ?? "") && (await orderHead(container, medusaId))?.status === "draft") {
         /* A draft from an earlier attempt, but Empik no longer sells it: placing it would tell the ERP about an order that is gone. One placed already is imported here and cancelled right after. */
@@ -364,15 +365,13 @@ export async function cancelFromEmpik(scope: Scope, svc: EmpikServiceLike): Prom
       await mergeWrites(sql, r.id, { canceled_by_empik_at: now.toISOString() }, { cancelHandled: now, due: false })
       done += decision.kind === "cancel" ? 1 : 0
     } catch (err) {
-      await mergeWrites(sql, r.id, { attention: `Cancelled on Empik, but Medusa refused to cancel the order: ${errorText(err)}` }, { cancelHandled: now })
+      await mergeWrites(sql, r.id, { attention: noteOf("cancel_refused", errorText(err)) }, { cancelHandled: now })
     }
   }
   return done
 }
 
 /* ---- writes to Empik ----------------------------------------------------- */
-
-const NO_TRACKING = "Shipped in Medusa without a parcel number. Empik needs one: add the label to the fulfillment, or enter it in the Empik panel."
 
 export async function runEmpikWrites(scope: Scope, client: EmpikClient, svc: EmpikServiceLike, session: WriterSession): Promise<{ sent: number; failed: number }> {
   const o = svc.getOptions()
@@ -410,14 +409,14 @@ export async function runEmpikWrites(scope: Scope, client: EmpikClient, svc: Emp
         continue
       }
       if (against === "impossible") {
-        const note = w.kind === "cancel" ? "Cancelled in Medusa after Empik marked the order shipped: handle it in the Empik panel." : `Shipped in Medusa, but the order is ${empikState ?? "closed"} on Empik: handle the return by hand.`
+        const note = w.kind === "cancel" ? noteOf("canceled_after_shipping") : noteOf("shipped_after_cancel")
         await settle({ ...(row.empik_writes ?? {}), attention: note }, { due: false })
         break
       }
       if (w.kind === "no_tracking") {
         const late = await shipmentOf(scope, svc, String(row.medusa_order_id), row.delivery?.code ?? null)
         if (!late?.tracking) {
-          await settle({ ...(row.empik_writes ?? {}), attention: NO_TRACKING }, { due: true })
+          await settle({ ...(row.empik_writes ?? {}), attention: noteOf("no_tracking") }, { due: true })
           break
         }
         await settle({ ...(row.empik_writes ?? {}), shipment: late, attention: null })

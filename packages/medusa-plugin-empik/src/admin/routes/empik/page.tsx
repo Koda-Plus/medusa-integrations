@@ -50,7 +50,7 @@ const EmpikPage = () => {
     <div className="flex flex-col gap-y-3">
       <Container className="divide-y p-0">
         <IntegrationHeader
-          icon={<EmpikIcon width={28} height={28} />}
+          icon={<EmpikIcon width={28} height={28} className="shrink-0" />}
           title={t("title")}
           badges={
             s?.demo ? (
