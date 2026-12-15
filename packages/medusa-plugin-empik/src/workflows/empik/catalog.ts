@@ -229,14 +229,13 @@ export async function loadEmpikCatalog(query: QueryLike, o: ResolvedEmpikOptions
   const net = variants.filter((v) => v.price !== null && !v.price.taxInclusive)
   if (taxes && net.length > 0) {
     for (const part of chunks(net, VARIANT_PAGE)) {
-      /* A failing tax module leaves the prices net: those variants get a problem and are not sent. */
-      const lines = await taxes
-        .getTaxLines(
+      /* A failing tax module fails the run: a guess would take live offers down to 0. */
+      const rates = ratesByItem(
+        await taxes.getTaxLines(
           part.map((v) => ({ id: v.id, product_id: v.productId, product_type_id: typeOf.get(v.productId) ?? null, quantity: 1, unit_price: v.price?.amount ?? 0, currency_code: currency })),
           { address: { country_code: COUNTRY } },
-        )
-        .catch((): TaxLineLite[] => [])
-      const rates = ratesByItem(lines)
+        ),
+      )
       for (const v of part) {
         const own = rates.get(v.id)
         if (v.price && own && own.length > 0) v.price = { amount: grossFromNet(v.price.amount, own), taxInclusive: true }

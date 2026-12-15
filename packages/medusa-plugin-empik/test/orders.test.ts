@@ -13,7 +13,10 @@ import {
   importDecision,
   invoiceError,
   invoiceName,
+  invoiceForm,
   isPaid,
+  shrunkLines,
+  takenUnits,
   mergeReturn,
   nextWrite,
   parseOrder,
@@ -27,6 +30,8 @@ import {
   type ImportRow,
   type StoredLine,
 } from "../src/modules/empik/lib/order-input.ts"
+import { errorText } from "../src/workflows/empik/runtime.ts"
+import { orderScope } from "../src/modules/empik/lib/store.ts"
 import { armRefusal, writerState, type WriterRow } from "../src/modules/empik/lib/writers.ts"
 
 /* The shape of a locker order on Empik: the point code stands in the last name of the shipping address. */
@@ -108,6 +113,8 @@ test("order: cash on delivery is not paid, a prepaid one is", () => {
   assert.equal(isPaid(order()), true)
   assert.equal(isPaid(order({ shipping_type_code: "COURIER_POD" })), false)
   assert.equal(isPaid(order({ payment_workflow: "PAY_ON_DELIVERY" })), false)
+  assert.equal(isPaid(order({ payment_workflow: "PAY_ON_DUE_DATE", customer_debited_date: undefined })), false)
+  assert.equal(isPaid(order({ payment_workflow: "PAY_ON_DUE_DATE", customer_debited_date: "2026-12-01T10:00:00Z" })), true)
 })
 
 test("first read: an order already being packed waits for a person, a dead one is left out", () => {
@@ -201,6 +208,34 @@ test("returns and invoices: one entry per return, a refused file is not a succes
   assert.equal(invoiceError({ errors_count: 0, order_documents: [] }), null)
 })
 
+test("a part cancelled on Empik after the import is named", () => {
+  const l = (line_id: string, quantity: number) => ({ line_id, sku: `SKU-${line_id}`, name: "x", quantity, unit_price: 1 })
+  assert.equal(shrunkLines([l("1", 2), l("2", 1)], [l("1", 1)]), "SKU-1 x 1, SKU-2 x 1")
+  assert.equal(shrunkLines([l("1", 2)], [l("1", 2)]), null)
+  assert.equal(shrunkLines(null, [l("1", 2)]), null)
+})
+
+test("units of an order stuck halfway or shipped from the Empik panel stay taken", () => {
+  const f = takenUnits() as { state: string[]; empik_state: string[] }
+  assert.deepEqual(f.state, ["new", "importing", "held", "failed"])
+  assert.ok(f.empik_state.includes("SHIPPED") && f.empik_state.includes("SHIPPING") && !f.empik_state.includes("CANCELED"))
+  assert.ok(!("medusa_order_id" in f))
+})
+
+test("orders of another Empik account are out of sight, a shopId set later is not another one", () => {
+  assert.deepEqual(orderScope({ demo: false, environment: "production", shopId: null }), { demo: false, account: { $like: "production%" } })
+  assert.deepEqual(orderScope({ demo: false, environment: "production", shopId: "7" }), { demo: false, account: ["production/7", "production"] })
+})
+
+test("invoice upload: the JSON part is typed and has no file name", () => {
+  const m = invoiceForm("FV-1.pdf", new TextEncoder().encode("%PDF-1"), "CUSTOMER_INVOICE")
+  const text = new TextDecoder().decode(m.bytes)
+  assert.match(text, /name="order_documents"\r\nContent-Type: application\/json\r\n\r\n\{"order_documents":\[\{"file_name":"FV-1.pdf","type_code":"CUSTOMER_INVOICE"\}\]\}\r\n--/)
+  assert.match(text, /name="files"; filename="FV-1.pdf"\r\nContent-Type: application\/pdf\r\n\r\n%PDF-1\r\n--/)
+  assert.ok(text.trimEnd().endsWith("--"))
+  assert.ok(m.contentType.includes("boundary="))
+})
+
 test("claim: one statement takes the order, a half done import without an id is held", async () => {
   const seen: string[] = []
   const sql = { raw: async (s: string) => (seen.push(s), { rows: [{ id: "eord_1" }] }) }
@@ -225,4 +260,10 @@ test("writers: both switches, and a writer armed on staging does not write to pr
   assert.equal(of(true, "live", armed).effective, false)
   assert.equal(of(false, "sandbox", armed).effective, false)
   assert.ok(armRefusal(of(false, "live", null)))
+})
+
+test("an error of a core workflow, a plain object, keeps its message", () => {
+  assert.equal(errorText({ type: "not_allowed", message: "Some variant does not have the required inventory" }), "Some variant does not have the required inventory")
+  assert.equal(errorText(new Error("x")), "x")
+  assert.equal(errorText("y"), "y")
 })

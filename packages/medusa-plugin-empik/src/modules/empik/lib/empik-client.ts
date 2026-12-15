@@ -10,6 +10,7 @@
  *   - The key is masked in every message.
  */
 
+import type { Multipart } from "./order-input"
 import type { WriterKey } from "./constants"
 
 export class EmpikApiError extends Error {
@@ -147,7 +148,7 @@ export type Query = Record<string, string | number | null | undefined>
 
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string | FormData; signal?: AbortSignal },
+  init: { method: string; headers: Record<string, string>; body?: string | FormData | Uint8Array<ArrayBuffer>; signal?: AbortSignal },
 ) => Promise<{
   ok: boolean
   status: number
@@ -169,6 +170,8 @@ export interface EmpikClientOptions {
 }
 
 const PAUSES_MS = [1_000, 4_000]
+
+const isMultipart = (body: unknown): body is Multipart => Boolean(body) && typeof body === "object" && (body as Multipart).bytes instanceof Uint8Array
 
 export class EmpikClient {
   private readonly o: EmpikClientOptions
@@ -194,7 +197,7 @@ export class EmpikClient {
   }
 
   /** A write for one writer. Refused before the network unless the writer is armed and covers the route. */
-  async write<T>(writer: WriterKey, method: WriteMethod, path: string, body?: Record<string, unknown> | FormData): Promise<T> {
+  async write<T>(writer: WriterKey, method: WriteMethod, path: string, body?: Record<string, unknown> | FormData | Multipart): Promise<T> {
     const route = WRITES.find((r) => r.method === method && r.path.test(path))
     if (!route || route.writer !== writer || !(this.o.writers ?? []).includes(writer)) throw new EmpikBlockedError(method, path)
     return this.json<T>(method, path, await this.send(method, path, {}, body, route.repeatable))
@@ -217,7 +220,7 @@ export class EmpikClient {
     return maskSecrets(text, [this.o.apiKey])
   }
 
-  private async send(method: "GET" | WriteMethod, path: string, query: Query, body: Record<string, unknown> | FormData | undefined, repeatable: boolean): Promise<string> {
+  private async send(method: "GET" | WriteMethod, path: string, query: Query, body: Record<string, unknown> | FormData | Multipart | undefined, repeatable: boolean): Promise<string> {
     const params = new URLSearchParams()
     for (const [k, v] of Object.entries(query)) if (v !== null && v !== undefined && v !== "") params.set(k, String(v))
     if (this.o.shopId) params.set("shop_id", this.o.shopId)
@@ -225,8 +228,12 @@ export class EmpikClient {
     const url = `${this.o.baseUrl}${path}${qs ? `?${qs}` : ""}`
     const headers: Record<string, string> = { Authorization: this.o.apiKey, Accept: "application/json, text/csv;q=0.9, */*;q=0.5", "User-Agent": this.o.userAgent }
     /* Without a body, fetch sends `Content-Length: 0` on PUT and POST: the ship and cancel calls need it. */
-    let payload: string | FormData | undefined
+    let payload: string | FormData | Uint8Array<ArrayBuffer> | undefined
     if (body instanceof FormData) payload = body
+    else if (isMultipart(body)) {
+      payload = body.bytes
+      headers["Content-Type"] = body.contentType
+    }
     else if (body !== undefined) {
       payload = JSON.stringify(body)
       headers["Content-Type"] = "application/json"

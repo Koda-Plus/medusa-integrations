@@ -63,7 +63,10 @@ export function parseStatus(kind: ImportKind, body: unknown): ImportStatus {
   if (DEAD.includes(status)) return { kind: "dead", status, reason: typeof o.reason_status === "string" ? o.reason_status.slice(0, 300) : null }
   if (status !== "COMPLETE") return { kind: "pending" }
   const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0)
-  return { kind: "done", errors: Math.max(n(o.lines_in_error), n(o.offers_in_error)), report: o.has_error_report === true }
+  const report = o.has_error_report === true
+  /* The count is optional: a report without one stands for at least one refused line. */
+  const unsaid = report && o.lines_in_error === undefined && o.offers_in_error === undefined
+  return { kind: "done", errors: unsaid ? 1 : Math.max(n(o.lines_in_error), n(o.offers_in_error)), report }
 }
 
 /** Semicolon files with or without quotes, the first row as keys. */

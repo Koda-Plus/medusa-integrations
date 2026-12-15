@@ -68,6 +68,17 @@ test("plan: a listed variant that got a problem, or left the channel, goes to ze
   assert.equal(planOffers([listed], [buildOffer(variant({ ean: null }), o)], at).stock[0].quantity, 8)
 })
 
+test("plan: while a whole-offer file is worked through only a lower quantity goes past it", () => {
+  const b = buildOffer(variant(), o)
+  const listed = row({ listed: true, origin: "plugin", quantity: 10, price: 100, content_hash: "old" })
+  const p = planOffers([listed], [b], { ...at, busy: new Map([["eofr_1", 10]]) })
+  assert.deepEqual([p.offers.length, p.prices.length, p.stock.map((l) => l.quantity)], [0, 0, [8]])
+  assert.equal(planOffers([{ ...listed, quantity: 5 }], [b], { ...at, busy: new Map([["eofr_1", 10]]) }).stock.length, 1, "8 is less than the 10 in the file")
+  assert.equal(planOffers([{ ...listed, quantity: 8 }], [b], { ...at, busy: new Map([["eofr_1", 10]]) }).stock.length, 0, "sent already")
+  assert.equal(planOffers([{ ...listed, quantity: 5 }], [b], { ...at, busy: new Map([["eofr_1", 6]]) }).stock.length, 0, "more units wait")
+  assert.equal(planOffers([row()], [b], { ...at, busy: new Map([["eofr_1", 8]]) }).offers.length, 0)
+})
+
 test("plan: a row of another mode is never touched, a refused value waits for its pause", () => {
   const b = buildOffer(variant(), o)
   assert.equal(planOffers([row({ demo: true, listed: true, quantity: 1 })], [b], at).stock.length, 0)
@@ -80,6 +91,7 @@ test("plan: a row of another mode is never touched, a refused value waits for it
 
 test("imports: complete with errors is not a success, an unknown status waits", () => {
   assert.deepEqual(parseStatus("stock", { status: "COMPLETE", lines_in_error: 2, has_error_report: true }), { kind: "done", errors: 2, report: true })
+  assert.deepEqual(parseStatus("stock", { status: "COMPLETE", has_error_report: true }), { kind: "done", errors: 1, report: true }, "a report without a count is not a success")
   assert.equal(parseStatus("stock", { status: "SOMETHING_NEW" }).kind, "pending")
   assert.equal(parseStatus("prices", { data: [] }).kind, "pending")
   assert.equal(parseStatus("prices", { data: [{ status: "REJECTED", reason_status: "header" }] }).kind, "dead")
@@ -102,9 +114,9 @@ test("remote offers: the regular price counts, not a running discount", () => {
   assert.equal(parseCards({ products: [{ product_id: "0036000291452" }] }).has(cardKey("036000291452")), true)
 })
 
-test("cursor: another account starts over", async () => {
-  let stored: unknown = null
-  const sql = { raw: async (s: string, b: readonly unknown[] = []) => (s.startsWith("select") ? { rows: [{ cursor: stored }] } : ((stored = b[1]), { rows: [] })) }
+test("cursor: every account has its own, so a look at staging does not lose the place of production", async () => {
+  const stored = new Map<unknown, unknown>()
+  const sql = { raw: async (s: string, b: readonly unknown[] = []) => (s.startsWith("select") ? { rows: stored.has(b[0]) ? [{ cursor: stored.get(b[0]) }] : [] } : (stored.set(b[0], b[1]), { rows: [] })) }
   await writeCursor(sql, "orders-run", "staging", "2026-12-01T00:00:00.000Z")
   assert.equal(await readCursor(sql, "orders-run", "staging"), "2026-12-01T00:00:00.000Z")
   assert.equal(await readCursor(sql, "orders-run", "production"), null)

@@ -67,6 +67,8 @@ export interface EmpikOrder {
   shippingPrice: number
   debitedAt: string | null
   cod: boolean
+  /** The buyer pays later (on an invoice, after the shipment) and has not been charged yet. */
+  unpaid: boolean
   shippingCode: string | null
   shippingLabel: string
   /** The parcel locker or pickup point code. */
@@ -123,6 +125,7 @@ export function parseOrder(raw: unknown): EmpikOrder | null {
     shippingPrice: cents(num(o.shipping_price)),
     debitedAt: str(o.customer_debited_date, 40),
     cod: /PAY_ON_DELIVERY|pobrani/i.test(payment) || /_POD$/i.test(code ?? ""),
+    unpaid: !str(o.customer_debited_date, 40) && /PAY_ON_DUE_DATE|PAY_ON_SHIPMENT|NO_CUSTOMER_PAYMENT_CONFIRMATION/.test(payment),
     shippingCode: code,
     shippingLabel: str(o.shipping_type_label, 200) ?? code ?? "Empik",
     point: fields.get("delivery-point-name") ?? str(o.shipping_pudo_id, 100) ?? fields.get("pni") ?? null,
@@ -156,6 +159,26 @@ export function parseOrder(raw: unknown): EmpikOrder | null {
 /** The lines the buyer still gets. */
 export function liveLines(o: Pick<EmpikOrder, "lines">): EmpikOrderLine[] {
   return o.lines.filter((l) => l.quantity > 0 && !DEAD_STATES.includes(l.state ?? ""))
+}
+
+/**
+ * The stored orders whose units the store may not have set aside: everything
+ * not imported and not left out. An order stuck with a Medusa draft is one of
+ * them (a draft reserves nothing), and so is one shipped from the Empik panel
+ * before the import.
+ */
+export function takenUnits(): Record<string, unknown> {
+  return { state: ["new", "importing", "held", "failed"], empik_state: [...OPEN_STATES, ...SHIPPED_STATES] }
+}
+
+/** Lines of an order already in Medusa that Empik made smaller or dropped, as text for a person; null when nothing shrank. */
+export function shrunkLines(before: readonly StoredLine[] | null, after: readonly StoredLine[]): string | null {
+  const now = new Map(after.map((l) => [l.line_id, l.quantity]))
+  const gone = (before ?? []).flatMap((l) => {
+    const less = l.quantity - (now.get(l.line_id) ?? 0)
+    return less > 0 ? [`${l.sku ?? l.name} x ${less}`] : []
+  })
+  return gone.length > 0 ? gone.join(", ") : null
 }
 
 /** One line of an order as stored: what was bought, never who bought it. */
@@ -461,9 +484,9 @@ export function toMedusaOrder(
   return { ok: true, order: out, email: order.email, total }
 }
 
-/** Paid at import: Empik charged the buyer before it said "ship it". Cash on delivery is paid to the courier later. */
-export function isPaid(order: Pick<EmpikOrder, "state" | "cod">): boolean {
-  return importable(order.state) && !order.cod
+/** Paid at import: Empik charged the buyer before it said "ship it". Cash on delivery and a later payment stay open in Medusa. */
+export function isPaid(order: Pick<EmpikOrder, "state" | "cod" | "unpaid">): boolean {
+  return importable(order.state) && !order.cod && !order.unpaid
 }
 
 /* ---- what Empik learns -------------------------------------------------- */
@@ -644,17 +667,41 @@ export function mergeReturn(have: readonly StoredReturn[] | null, entry: StoredR
 
 /* ---- invoices -------------------------------------------------------------- */
 
+/** A multipart body already written out (empik-client.ts sends it as it is). */
+export interface Multipart {
+  contentType: string
+  bytes: Uint8Array<ArrayBuffer>
+}
+
 /** A file name Empik takes: letters, digits, dot, dash, underscore, ending in .pdf. */
 export function invoiceName(name: string): string {
   const base = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\.pdf$/i, "").replace(/ł/g, "l").replace(/Ł/g, "L").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "")
   return `${(base || "faktura").slice(0, 100)}.pdf`
 }
 
-export function invoiceForm(fileName: string, pdf: Uint8Array, typeCode: string): FormData {
-  const form = new FormData()
-  form.append("files", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), fileName)
-  form.append("order_documents", JSON.stringify({ order_documents: [{ file_name: fileName, type_code: typeCode }] }))
-  return form
+/**
+ * The upload written by hand: Empik wants the JSON part typed
+ * `application/json` and without a file name, which `FormData` cannot do (a
+ * text part has no type, a Blob always gets a name). `fileName` comes from
+ * invoiceName, so it needs no escaping.
+ */
+export function invoiceForm(fileName: string, pdf: Uint8Array, typeCode: string): Multipart {
+  const boundary = `koda-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  const text = new TextEncoder()
+  const parts = [
+    text.encode(`--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${fileName}"\r\nContent-Type: application/pdf\r\n\r\n`),
+    pdf,
+    text.encode(
+      `\r\n--${boundary}\r\nContent-Disposition: form-data; name="order_documents"\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({ order_documents: [{ file_name: fileName, type_code: typeCode }] })}\r\n--${boundary}--\r\n`,
+    ),
+  ]
+  const bytes = new Uint8Array(parts.reduce((a, p) => a + p.length, 0))
+  let at = 0
+  for (const p of parts) {
+    bytes.set(p, at)
+    at += p.length
+  }
+  return { contentType: `multipart/form-data; boundary=${boundary}`, bytes }
 }
 
 /** The first error of an upload answer: 200 comes back also when the document was refused. */

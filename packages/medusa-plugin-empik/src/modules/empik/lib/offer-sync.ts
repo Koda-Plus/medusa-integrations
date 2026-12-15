@@ -69,7 +69,12 @@ export interface OfferPlan {
   paused: number
 }
 
-export function planOffers(rows: readonly OfferRowLite[], built: readonly BuiltOffer[], args: { demo: boolean; now: number; busy?: ReadonlySet<string> }): OfferPlan {
+/**
+ * `busy` rows wait for their own whole-offer file (row id to the quantity in
+ * it), which Empik may take hours to work through. Only a lower quantity goes
+ * past it: units sold in the store meanwhile must not be sold again.
+ */
+export function planOffers(rows: readonly OfferRowLite[], built: readonly BuiltOffer[], args: { demo: boolean; now: number; busy?: ReadonlyMap<string, number> }): OfferPlan {
   const byKey = new Map(rows.map((r) => [r.key, r]))
   const seen = new Set<string>()
   const plan: OfferPlan = { offers: [], stock: [], prices: [], paused: 0 }
@@ -82,14 +87,17 @@ export function planOffers(rows: readonly OfferRowLite[], built: readonly BuiltO
   const stock = (row: OfferRowLite, sku: string, quantity: number) => {
     /* A SKU a semicolon file cannot carry is no offer of ours. */
     if (!validSku(sku)) return
+    const waiting = args.busy?.get(row.id)
+    if (waiting !== undefined && quantity >= Math.max(waiting, row.quantity ?? 0)) return
     if (row.quantity !== quantity && !paused(row, attemptHash("stock", { quantity }))) plan.stock.push({ rowId: row.id, sku, quantity })
   }
 
   for (const b of built) {
     seen.add(b.key)
     const row = byKey.get(b.key)
-    if (!row || row.demo !== args.demo || args.busy?.has(row.id)) continue
-    if (!b.sku) continue
+    if (!row || row.demo !== args.demo || !b.sku) continue
+    const busy = args.busy?.has(row.id) === true
+    if (busy && !row.listed) continue
     const problems = problemsOf(b, row.listed)
     if (!row.listed) {
       /* Nothing to take back: a variant with a problem, without a price or without units simply is not created yet. */
@@ -100,6 +108,10 @@ export function planOffers(rows: readonly OfferRowLite[], built: readonly BuiltO
     }
     if (problems.length > 0 || b.price === null || b.quantity === null) {
       stock(row, b.sku, 0)
+      continue
+    }
+    if (busy) {
+      stock(row, b.sku, b.quantity)
       continue
     }
     /* The whole offer again needs its EAN: without one only the values go. */
@@ -114,7 +126,7 @@ export function planOffers(rows: readonly OfferRowLite[], built: readonly BuiltO
     if (row.price !== b.price && !paused(row, attemptHash("prices", { price: b.price }))) plan.prices.push({ rowId: row.id, sku: b.sku, price: b.price })
   }
   for (const row of rows) {
-    if (seen.has(row.key) || row.demo !== args.demo || !row.listed || !row.sku || args.busy?.has(row.id)) continue
+    if (seen.has(row.key) || row.demo !== args.demo || !row.listed || !row.sku) continue
     stock(row, row.sku, 0)
   }
   return plan

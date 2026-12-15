@@ -24,6 +24,7 @@ function matches(row: R, filters: Record<string, unknown>): boolean {
       const op = f as Record<string, unknown>
       if ("$ne" in op) return v !== op.$ne
       if ("$gte" in op) return typeof v === "number" && v >= Number(op.$gte)
+      if ("$like" in op) return typeof v === "string" && v.startsWith(String(op.$like).replace(/%$/, ""))
       return true
     }
     return v === (f ?? null)
@@ -35,13 +36,13 @@ function fakeScope(demo: boolean) {
   const at = "2026-12-08T10:00:00Z"
   const tables: Record<string, R[]> = {
     orders: [
-      { id: "eord_1", empik_order_id: "40100000000000-A", state: "imported", attempts: 0, medusa_order_id: "order_A", empik_writes: { shipment: { tracking: "PL1", carrier_code: "dpd", carrier_name: null, queued_at: at, sent_at: at } }, demo, updated_at: at },
-      { id: "eord_2", empik_order_id: "40100000000001-A", state: "imported", attempts: 0, medusa_order_id: "order_B", empik_writes: { attention: "Fulfilled, cancelled on Empik" }, demo, updated_at: at },
-      { id: "eord_3", empik_order_id: "40100000000002-A", state: "held", attempts: 1, medusa_order_id: "order_C", empik_writes: null, demo, updated_at: at },
-      { id: "eord_4", empik_order_id: "40100000000003-A", state: "failed", attempts: 5, medusa_order_id: null, empik_writes: null, demo, updated_at: at },
-      { id: "eord_6", empik_order_id: "40100000000006-A", state: "new", empik_state: "WAITING_ACCEPTANCE", problems: ["no_stock"], attempts: 0, medusa_order_id: null, empik_writes: null, return_open: true, demo, updated_at: at },
+      { id: "eord_1", empik_order_id: "40100000000000-A", state: "imported", attempts: 0, medusa_order_id: "order_A", empik_writes: { shipment: { tracking: "PL1", carrier_code: "dpd", carrier_name: null, queued_at: at, sent_at: at } }, demo, account: demo ? "demo" : "production", updated_at: at },
+      { id: "eord_2", empik_order_id: "40100000000001-A", state: "imported", attempts: 0, medusa_order_id: "order_B", empik_writes: { attention: "Fulfilled, cancelled on Empik" }, demo, account: demo ? "demo" : "production", updated_at: at },
+      { id: "eord_3", empik_order_id: "40100000000002-A", state: "held", attempts: 1, medusa_order_id: "order_C", empik_writes: null, demo, account: demo ? "demo" : "production", updated_at: at },
+      { id: "eord_4", empik_order_id: "40100000000003-A", state: "failed", attempts: 5, medusa_order_id: null, empik_writes: null, demo, account: demo ? "demo" : "production", updated_at: at },
+      { id: "eord_6", empik_order_id: "40100000000006-A", state: "new", empik_state: "WAITING_ACCEPTANCE", problems: ["no_stock"], attempts: 0, medusa_order_id: null, empik_writes: null, return_open: true, demo, account: demo ? "demo" : "production", updated_at: at },
       /* A row of the other mode never speaks for the order. */
-      { id: "eord_5", empik_order_id: "40100000000004-A", state: "held", attempts: 0, medusa_order_id: "order_A", empik_writes: null, demo: !demo, updated_at: at },
+      { id: "eord_5", empik_order_id: "40100000000004-A", state: "held", attempts: 0, medusa_order_id: "order_A", empik_writes: null, demo: !demo, account: demo ? "demo" : "production", updated_at: at },
     ],
     offers: [
       { id: "eofr_1", product_id: "prod_1", state: "synced", problems: null, demo },

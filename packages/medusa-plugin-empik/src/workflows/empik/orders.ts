@@ -33,7 +33,6 @@ import {
   IMPORT_LEASE_MS,
   IMPORT_MAX_ATTEMPTS,
   OPEN_RETURN_STATES,
-  OPEN_STATES,
   READY_STATE,
   SHIPPED_STATES,
   acceptBody,
@@ -57,6 +56,8 @@ import {
   parseReturn,
   rowOf,
   toMedusaOrder,
+  shrunkLines,
+  takenUnits,
   trackingOf,
   writeAgainst,
   writesPatch,
@@ -69,12 +70,11 @@ import {
 } from "../../modules/empik/lib/order-input"
 import { readCursor, writeCursor } from "../../modules/empik/lib/run-lease"
 import { markCatalogChanged } from "../../modules/empik/lib/schedule"
-import { empikClient, empikSvc, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
+import { accountOf, empikClient, empikSvc, orderScope, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
 import type { WriteOutcome } from "../../modules/empik/lib/writers"
 import { CatalogError, resolveRegion, resolveSalesChannel, variantsBySku } from "./catalog"
-import { cancelEmpikOrder, completeEmpikOrder, createEmpikDraft, orderStatuses } from "./medusa-order"
+import { cancelEmpikOrder, completeEmpikOrder, createEmpikDraft, orderHead, orderStatuses } from "./medusa-order"
 import { chunks, errorText, queryOf, sqlOf, withRun, type Scope } from "./runtime"
-import { accountOf } from "./sync-catalog"
 import { WriterSession, effectiveWriters, outcomeOfError } from "./writers"
 
 export const ORDERS_RUN = "orders-run"
@@ -134,8 +134,9 @@ async function freshOrders(client: EmpikClient, ids: readonly string[]): Promise
 }
 
 /** Writes one order into `empik_order`. A row that is not imported yet also follows Empik: cancelled there, left out here. */
-async function storeOrder(svc: EmpikServiceLike, order: EmpikOrder, demo: boolean, firstRead: boolean): Promise<void> {
-  const data = rowOf(order)
+async function storeOrder(scope: Scope, svc: EmpikServiceLike, order: EmpikOrder, firstRead: boolean): Promise<void> {
+  const { demo, ...rest } = svc.getOptions()
+  const data: Record<string, unknown> = { ...rowOf(order), account: accountOf({ demo, ...rest }) }
   const find = async () => (await svc.listEmpikOrders({ empik_order_id: order.id }, { take: 1, select: ORDER_FIELDS }))[0] as Row | undefined
   let row = await find()
   if (!row) {
@@ -160,6 +161,9 @@ async function storeOrder(svc: EmpikServiceLike, order: EmpikOrder, demo: boolea
     else if (row.state === "new" && order.state !== ACCEPTANCE_STATE && Array.isArray(row.problems)) patch.problems = null
   }
   await svc.updateEmpikOrders([{ id: row.id, ...patch }])
+  /* Empik took a part of an order back that the store already has: the parcel must not go out whole. */
+  const less = row.medusa_order_id && !DEAD_STATES.includes(order.state ?? "") && !SHIPPED_STATES.includes(order.state ?? "") ? shrunkLines(Array.isArray(row.lines) ? (row.lines as StoredLine[]) : null, data.lines as StoredLine[]) : null
+  if (less) await mergeWrites(sqlOf(scope), row.id, { attention: `Empik cancelled a part of this order (${less}): change the Medusa order before you ship it.` })
 }
 
 export async function runEmpikOrderRead(scope: Scope, client: EmpikClient, svc: EmpikServiceLike, now: number): Promise<number> {
@@ -168,11 +172,6 @@ export async function runEmpikOrderRead(scope: Scope, client: EmpikClient, svc: 
   const account = accountOf(o)
   const cursor = await readCursor(sql, ORDERS_RUN, account)
   const firstRead = cursor === null
-  if (firstRead && !o.demo) {
-    /* Orders of another account (staging before production) are not taken from this one's stock. */
-    const old = await svc.listEmpikOrders({ demo: false, medusa_order_id: null, state: ["new", "held", "failed"] }, { take: null, select: ["id"] })
-    for (const part of chunks(old, 200)) await svc.updateEmpikOrders(part.map((r) => ({ id: r.id, state: "ignored", problems: null })))
-  }
   const from = firstRead ? now - FIRST_READ_MS : Date.parse(cursor) - OVERLAP_MS
   let read = 0
   for (let offset = 0; offset < 100_000; offset += LIMITS.page) {
@@ -181,7 +180,7 @@ export async function runEmpikOrderRead(scope: Scope, client: EmpikClient, svc: 
     for (const raw of body.orders) {
       const order = parseOrder(raw)
       if (!order) continue
-      await storeOrder(svc, order, o.demo, firstRead && !o.demo)
+      await storeOrder(scope, svc, order, firstRead && !o.demo)
       read++
     }
     if (body.orders.length < LIMITS.page) break
@@ -197,7 +196,7 @@ export async function runEmpikAcceptance(scope: Scope, client: EmpikClient, svc:
   const o = svc.getOptions()
   const sql = sqlOf(scope)
   const query = queryOf(scope)
-  const open = await svc.listEmpikOrders({ demo: o.demo, medusa_order_id: null, empik_state: [...OPEN_STATES], state: { $ne: "ignored" } }, { take: null, select: ORDER_FIELDS, order: { ordered_at: "ASC" } })
+  const open = await svc.listEmpikOrders({ ...orderScope(o), ...takenUnits() }, { take: null, select: ORDER_FIELDS, order: { ordered_at: "ASC" } })
   const rows = open.map(asImportRow)
   const todo = rows.filter((r) => r.empik_state === ACCEPTANCE_STATE && r.state === "new").slice(0, ACCEPTS_PER_RUN)
   if (todo.length === 0) return { accepted: 0, waiting: 0 }
@@ -219,7 +218,7 @@ export async function runEmpikAcceptance(scope: Scope, client: EmpikClient, svc:
     const order = fresh.get(row.empik_order_id)
     if (!order) continue
     if (order.state !== ACCEPTANCE_STATE) {
-      await storeOrder(svc, order, o.demo, false)
+      await storeOrder(scope, svc, order, false)
       take(row.lines)
       continue
     }
@@ -260,10 +259,10 @@ export async function runEmpikImport(scope: Scope, client: EmpikClient, svc: Emp
   let failed = 0
   let held = 0
   const released = await releaseStale(sql, new Date(now))
-  const ready$ = await svc.listEmpikOrders({ demo: o.demo, state: "new", medusa_order_id: null, empik_state: [READY_STATE, ...SHIPPED_STATES] }, { take: IMPORTS_PER_RUN, select: ORDER_FIELDS, order: { ordered_at: "ASC" } })
+  const ready$ = await svc.listEmpikOrders({ ...orderScope(o), state: "new", medusa_order_id: null, empik_state: [READY_STATE, ...SHIPPED_STATES] }, { take: IMPORTS_PER_RUN, select: ORDER_FIELDS, order: { ordered_at: "ASC" } })
   /* Only the retries that are due: rows still in backoff never crowd out one whose draft waits to be finished (no next time). */
   const retries = await svc.listEmpikOrders(
-    { demo: o.demo, state: "failed", attempts: { $lt: IMPORT_MAX_ATTEMPTS }, $or: [{ import_next_at: null }, { import_next_at: { $lte: new Date(now) } }] },
+    { ...orderScope(o), state: "failed", attempts: { $lt: IMPORT_MAX_ATTEMPTS }, $or: [{ import_next_at: null }, { import_next_at: { $lte: new Date(now) } }] },
     { take: IMPORTS_PER_RUN, select: ORDER_FIELDS, order: { import_next_at: "ASC" } },
   )
   const ready = [...retries, ...ready$].map(asImportRow).filter((r) => importDecision(r, { demo: o.demo, now }).kind === "import").slice(0, IMPORTS_PER_RUN)
@@ -313,8 +312,8 @@ export async function runEmpikImport(scope: Scope, client: EmpikClient, svc: Emp
         if (Math.abs(built.total - order.total) >= 0.02) {
           await mergeWrites(sql, row.id, { attention: `The Medusa order adds up to ${built.total.toFixed(2)}, Empik says ${order.total.toFixed(2)}: compare them.` })
         }
-      } else if (DEAD_STATES.includes(order.state ?? "")) {
-        /* A draft from an earlier attempt, but Empik no longer sells it: placing it would tell the ERP about an order that is gone. */
+      } else if (DEAD_STATES.includes(order.state ?? "") && (await orderHead(container, medusaId))?.status === "draft") {
+        /* A draft from an earlier attempt, but Empik no longer sells it: placing it would tell the ERP about an order that is gone. One placed already is imported here and cancelled right after. */
         await hold("not_ready", `Medusa draft ${medusaId} exists, but the order is ${order.state ?? "unknown"} on Empik: delete the draft.`)
         continue
       }
@@ -347,7 +346,7 @@ export async function runEmpikImport(scope: Scope, client: EmpikClient, svc: Emp
 export async function cancelFromEmpik(scope: Scope, svc: EmpikServiceLike): Promise<number> {
   const o = svc.getOptions()
   const sql = sqlOf(scope)
-  const rows = (await svc.listEmpikOrders({ demo: o.demo, state: "imported", empik_state: [...DEAD_STATES], cancel_handled_at: null }, { take: 100, select: ORDER_FIELDS, order: { updated_at: "ASC" } })).map(asImportRow)
+  const rows = (await svc.listEmpikOrders({ ...orderScope(o), state: "imported", empik_state: [...DEAD_STATES], cancel_handled_at: null }, { take: 100, select: ORDER_FIELDS, order: { updated_at: "ASC" } })).map(asImportRow)
   const todo = rows.filter((r) => r.medusa_order_id)
   if (todo.length === 0) return 0
   const statuses = await orderStatuses(queryOf(scope), todo.map((r) => String(r.medusa_order_id)))
@@ -378,7 +377,7 @@ const NO_TRACKING = "Shipped in Medusa without a parcel number. Empik needs one:
 export async function runEmpikWrites(scope: Scope, client: EmpikClient, svc: EmpikServiceLike, session: WriterSession): Promise<{ sent: number; failed: number }> {
   const o = svc.getOptions()
   const sql = sqlOf(scope)
-  const rows = await svc.listEmpikOrders({ demo: o.demo, writes_due: true, state: "imported" }, { take: WRITES_PER_RUN, select: ORDER_FIELDS, order: { updated_at: "ASC" } })
+  const rows = await svc.listEmpikOrders({ ...orderScope(o), writes_due: true, state: "imported" }, { take: WRITES_PER_RUN, select: ORDER_FIELDS, order: { updated_at: "ASC" } })
   const waiting = rows.filter((r) => nextWrite(asImportRow(r)) !== null)
   for (const r of rows) if (!waiting.includes(r)) await mergeWrites(sql, r.id, {}, { due: false, readAt: r.updated_at ? new Date(r.updated_at) : null })
   if (waiting.length === 0) return { sent: 0, failed: 0 }
@@ -464,7 +463,7 @@ export async function runEmpikReturns(scope: Scope, client: EmpikClient, svc: Em
     for (const raw of Array.isArray(body?.data) ? body.data : []) {
       const r = parseReturn(raw)
       if (!r) continue
-      const [row] = await svc.listEmpikOrders({ empik_order_id: r.orderId, demo: o.demo }, { take: 1, select: ["id", "returns"] })
+      const [row] = await svc.listEmpikOrders({ ...orderScope(o), empik_order_id: r.orderId }, { take: 1, select: ["id", "returns"] })
       if (!row) continue
       const list = mergeReturn(Array.isArray(row.returns) ? (row.returns as StoredReturn[]) : null, r.entry)
       await svc.updateEmpikOrders([{ id: row.id, returns: list, return_open: list.some((x) => OPEN_RETURN_STATES.includes(x.state)) }])
@@ -559,10 +558,16 @@ async function shipmentOf(scope: Scope, svc: EmpikServiceLike, medusaOrderId: st
   return { tracking: trackingOf(live), carrier_code: carrier.code, carrier_name: carrier.name, queued_at: new Date().toISOString(), tracking_sent_at: null, sent_at: null }
 }
 
+/*
+ * Both queues take a row in ANY state that names the Medusa order: between
+ * placing the order and marking the row imported it is already live in the
+ * store. The write goes once the row is imported.
+ */
+
 /** A shipment of an imported order: queued for Empik with its carrier and parcel number, once the whole order left. */
 export async function queueShipment(scope: Scope, medusaOrderId: string): Promise<boolean> {
   const svc = empikSvc(scope)
-  const [row] = await svc.listEmpikOrders({ medusa_order_id: medusaOrderId, state: "imported" }, { take: 1, select: ORDER_FIELDS })
+  const [row] = await svc.listEmpikOrders({ medusa_order_id: medusaOrderId }, { take: 1, select: ORDER_FIELDS })
   if (!row) return false
   if ((row.empik_writes as EmpikWrites | null)?.shipment?.sent_at) return false
   const shipment = await shipmentOf(scope, svc, medusaOrderId, asImportRow(row).delivery?.code ?? null)
@@ -574,7 +579,7 @@ export async function queueShipment(scope: Scope, medusaOrderId: string): Promis
 /** The store cancelled an imported order: Empik hears it, unless Empik cancelled first. */
 export async function queueCancel(scope: Scope, medusaOrderId: string): Promise<boolean> {
   const svc = empikSvc(scope)
-  const [row] = await svc.listEmpikOrders({ medusa_order_id: medusaOrderId, state: "imported" }, { take: 1, select: ORDER_FIELDS })
+  const [row] = await svc.listEmpikOrders({ medusa_order_id: medusaOrderId }, { take: 1, select: ORDER_FIELDS })
   if (!row) return false
   const writes = (row.empik_writes as EmpikWrites | null) ?? {}
   if (writes.canceled_by_empik_at || DEAD_STATES.includes(String(row.empik_state)) || writes.cancel) return false
@@ -587,7 +592,7 @@ export async function queueCancel(scope: Scope, medusaOrderId: string): Promise<
 /** A person accepts an order the plugin asked about. It goes with the next order run, through the acceptance writer. */
 export async function forceAccept(scope: Scope, rowId: string): Promise<void> {
   const svc = empikSvc(scope)
-  const [row] = await svc.listEmpikOrders({ id: rowId, demo: svc.isDemo() }, { take: 1, select: ORDER_FIELDS })
+  const [row] = await svc.listEmpikOrders({ ...orderScope(svc.getOptions()), id: rowId }, { take: 1, select: ORDER_FIELDS })
   if (!row) throw new MedusaError(MedusaError.Types.NOT_FOUND, "No such Empik order.")
   if (row.empik_state !== ACCEPTANCE_STATE || row.state !== "new") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This order does not wait for acceptance.")
   await mergeWrites(sqlOf(scope), row.id, { accept_forced: true })
@@ -604,7 +609,7 @@ export async function sendInvoice(scope: Scope, input: { rowId?: string; medusaO
   if (input.pdf.length === 0 || input.pdf.length > LIMITS.invoiceBytes) throw new MedusaError(MedusaError.Types.INVALID_DATA, "The invoice must be a PDF of up to 8 MB.")
   if (String.fromCharCode(...input.pdf.slice(0, 5)) !== "%PDF-") throw new MedusaError(MedusaError.Types.INVALID_DATA, "The file is not a PDF.")
   if (!input.rowId && !input.medusaOrderId) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Name the order.")
-  const [row] = await svc.listEmpikOrders({ demo: o.demo, state: "imported", ...(input.rowId ? { id: input.rowId } : { medusa_order_id: input.medusaOrderId }) }, { take: 1, select: ORDER_FIELDS })
+  const [row] = await svc.listEmpikOrders({ ...orderScope(o), state: "imported", ...(input.rowId ? { id: input.rowId } : { medusa_order_id: input.medusaOrderId }) }, { take: 1, select: ORDER_FIELDS })
   if (!row) throw new MedusaError(MedusaError.Types.NOT_FOUND, "No imported Empik order for this invoice.")
   const { rows, states } = await effectiveWriters(svc)
   const client = states.get("documents")?.effective ? empikClient(o, ["documents"], svc.getLogger()) : null

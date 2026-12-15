@@ -75,6 +75,21 @@ export function empikClient(o: ResolvedEmpikOptions, writers: readonly WriterKey
   return new EmpikClient({ ...common, apiKey: o.apiKey, baseUrl: o.baseUrl, shopId: o.shopId })
 }
 
+/** The Empik account the rows describe. */
+export function accountOf(o: Pick<ResolvedEmpikOptions, "demo" | "environment" | "shopId">): string {
+  return o.demo ? "demo" : `${o.environment}${o.shopId ? `/${o.shopId}` : ""}`
+}
+
+/**
+ * The order rows of the account in use. Rows of another one (staging before
+ * production) stay as they are and count nowhere. A `shopId` set later
+ * still finds the rows read without it.
+ */
+export function orderScope(o: Pick<ResolvedEmpikOptions, "demo" | "environment" | "shopId">): Record<string, unknown> {
+  if (o.demo) return { demo: true, account: "demo" }
+  return { demo: false, account: o.shopId ? [accountOf(o), o.environment] : { $like: `${o.environment}%` } }
+}
+
 export interface StatusExtra {
   offers: OfferCounts
   orders: OrderCounts
@@ -121,13 +136,13 @@ export async function countNoCard(svc: EmpikServiceLike): Promise<number> {
 }
 
 export async function countOrders(svc: EmpikServiceLike): Promise<OrderCounts> {
-  const demo = svc.isDemo()
-  const per = await Promise.all(ORDER_STATES.map(async (state) => [state, (await svc.listAndCountEmpikOrders({ state, demo }, one))[1]] as const))
+  const scope = orderScope(svc.getOptions())
+  const per = await Promise.all(ORDER_STATES.map(async (state) => [state, (await svc.listAndCountEmpikOrders({ ...scope, state }, one))[1]] as const))
   return { ...(Object.fromEntries(per) as Record<OrderState, number>), total: per.reduce((a, [, n]) => a + n, 0) }
 }
 
 export async function countReturns(svc: EmpikServiceLike): Promise<number> {
-  return (await svc.listAndCountEmpikOrders({ demo: svc.isDemo(), return_open: true }, one))[1]
+  return (await svc.listAndCountEmpikOrders({ ...orderScope(svc.getOptions()), return_open: true }, one))[1]
 }
 
 /**
@@ -142,7 +157,7 @@ export function waitingFilter(): Record<string, unknown> {
 }
 
 export async function countWaiting(svc: EmpikServiceLike): Promise<number> {
-  return (await svc.listAndCountEmpikOrders({ demo: svc.isDemo(), ...waitingFilter() }, one))[1]
+  return (await svc.listAndCountEmpikOrders({ ...orderScope(svc.getOptions()), ...waitingFilter() }, one))[1]
 }
 
 /** The reasons that hide every offer of the shop, read from a sample of the hidden ones. */

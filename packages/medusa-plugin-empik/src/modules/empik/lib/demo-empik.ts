@@ -65,7 +65,7 @@ function answer(status: number, body?: unknown) {
 
 const failure = (status: number, message: string, code?: string) => answer(status, { status, message, ...(code ? { code } : {}) })
 
-function parseBody(body: string | FormData | undefined): Json | null {
+function parseBody(body: string | FormData | Uint8Array | undefined): Json | null {
   if (typeof body !== "string" || !body) return null
   try {
     const v: unknown = JSON.parse(body)
@@ -228,8 +228,8 @@ export function demoFetch(state: DemoState = demoState(), now: () => number = Da
         return answer(204)
       }
       if (act[2] === "documents") {
-        const docs = init.body instanceof FormData ? init.body.get("order_documents") : null
-        const name = typeof docs === "string" ? (JSON.parse(docs) as { order_documents: Array<{ file_name: string; type_code: string }> }).order_documents[0] : null
+        const json = init.body instanceof Uint8Array ? /name="order_documents"\r\nContent-Type: application\/json\r\n\r\n(.+)\r\n--/.exec(new TextDecoder().decode(init.body))?.[1] : undefined
+        const name = json ? (JSON.parse(json) as { order_documents: Array<{ file_name: string; type_code: string }> }).order_documents[0] : null
         if (!name) return failure(400, "order_documents: missing")
         state.documents.push({ id: ++state.seq, order_id: act[1], file_name: name.file_name, type: name.type_code })
         return answer(200, { errors_count: 0, order_documents: [] })

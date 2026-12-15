@@ -2,7 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { isOrderState } from "../../../../modules/empik/lib/constants"
 import type { OrdersResponse } from "../../../../modules/empik/lib/contract"
 import { toOrderDto } from "../../../../modules/empik/lib/orders"
-import { empikSvc, waitingFilter } from "../../../../modules/empik/lib/store"
+import { empikSvc, orderScope, waitingFilter } from "../../../../modules/empik/lib/store"
 import { ORDER_FIELDS } from "../../../../workflows/empik/orders"
 import { intParam, likeOf, strParam } from "../helpers"
 
@@ -17,7 +17,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const svc = empikSvc(req.scope)
   const limit = intParam(req.query.limit, 50, 1, 200)
   const offset = intParam(req.query.offset, 0, 0, 1_000_000)
-  const filters: Record<string, unknown> = { demo: svc.getOptions().demo }
+  const filters: Record<string, unknown> = orderScope(svc.getOptions())
   const and: Record<string, unknown>[] = []
   if (req.query.view === "waiting") and.push(waitingFilter())
   if (req.query.view === "returns") filters.return_open = true

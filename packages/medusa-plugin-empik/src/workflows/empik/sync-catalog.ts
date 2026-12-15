@@ -25,17 +25,18 @@ import { IMPORT_TIMEOUT_MS, PATHS, fileForm, importIdOf, parseReport, parseStatu
 import { buildOffer, duplicateSkus, offerBody, type BuiltOffer } from "../../modules/empik/lib/offer-payload"
 import { REFUSED_PAUSE_MS, attemptHash, cardKey, parseCards, parseRemoteOffer, planOffers, problemsOf, type OfferRowLite, type RemoteOffer } from "../../modules/empik/lib/offer-sync"
 import { OFFER_FIELDS, priceOf } from "../../modules/empik/lib/offers"
-import type { ResolvedEmpikOptions } from "../../modules/empik/lib/options"
-import { OPEN_STATES, demandOf, type StoredLine } from "../../modules/empik/lib/order-input"
+import { demandOf, takenUnits, type StoredLine } from "../../modules/empik/lib/order-input"
 import { readCursor, writeCursor } from "../../modules/empik/lib/run-lease"
 import { timeOf } from "../../modules/empik/lib/schedule"
-import { empikClient, empikSvc, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
+import { accountOf, empikClient, empikSvc, orderScope, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
 import { CatalogError, loadEmpikCatalog } from "./catalog"
 import { chunks, errorText, queryOf, sqlOf, taxesOf, withRun, type Scope } from "./runtime"
 import { WriterSession, effectiveWriters, outcomeOfError } from "./writers"
 
 export const CATALOG_RUN = "catalog"
 export const OFFER_LIST = "offers-list"
+/* One slot for every account, unlike the orders: the offer rows describe the account listed LAST, whichever it was. */
+const LAST_LIST = "last"
 
 /** The offer list is read again after this, so a change made in the Empik panel heals. */
 const LIST_EVERY_MS = 6 * 3_600_000
@@ -51,11 +52,6 @@ const FILE_GAP_MS = 60_000
 const FILE_WAIT_MS = 30 * 60_000
 /** The pause before the first look at the result of a file just sent. */
 const FIRST_LOOK_MS = 5_000
-
-/** The Empik account the rows describe: moving from staging to production starts them over. */
-export function accountOf(o: Pick<ResolvedEmpikOptions, "demo" | "environment" | "shopId">): string {
-  return o.demo ? "demo" : `${o.environment}${o.shopId ? `/${o.shopId}` : ""}`
-}
 
 async function allRows(svc: EmpikServiceLike, demo: boolean): Promise<Row[]> {
   const out: Row[] = []
@@ -118,10 +114,17 @@ function asLite(r: Row): OfferRowLite {
 
 type PendingImport = { id: string; kind: ImportKind; remoteId: string; lines: SentLine[]; submittedAt: number }
 
+/*
+ * Whole offers last: the quantity of such a file is older than the one sent
+ * past it, and Empik may have worked through the two in any order. Read last,
+ * it leaves the row with the old quantity, so the current one goes again.
+ */
 async function pendingImports(svc: EmpikServiceLike, demo: boolean): Promise<PendingImport[]> {
   const rows = await svc.listEmpikImports({ demo, status: "pending" }, { take: null, order: { submitted_at: "ASC" } })
-  return rows.map((r) => ({ id: r.id, kind: String(r.kind) as ImportKind, remoteId: String(r.remote_id), lines: Array.isArray(r.lines) ? (r.lines as SentLine[]) : [], submittedAt: timeOf(r.submitted_at) ?? 0 }))
+  return offersLast(rows.map((r) => ({ id: r.id, kind: String(r.kind) as ImportKind, remoteId: String(r.remote_id), lines: Array.isArray(r.lines) ? (r.lines as SentLine[]) : [], submittedAt: timeOf(r.submitted_at) ?? 0 })))
 }
+
+const offersLast = (list: readonly PendingImport[]): PendingImport[] => [...list.filter((i) => i.kind !== "offers"), ...list.filter((i) => i.kind === "offers")]
 
 function statusCall(imp: PendingImport): { path: string; query: Record<string, string> } {
   if (imp.kind === "stock") return { path: `${PATHS.stock}/${seg(imp.remoteId)}/status`, query: {} }
@@ -145,7 +148,7 @@ async function follow(client: EmpikClient, svc: EmpikServiceLike, table: OfferTa
     await table.flush()
     await svc.updateEmpikImports([{ id: imp.id, lines: null, finished_at: now, ...patch }])
   }
-  const refuse = (l: SentLine, message: string) => {
+  const refuse = (l: SentLine, message: string, named = true) => {
     counts.refused++
     const row = table.rows.get(l.row_id)
     table.set(l.row_id, {
@@ -153,7 +156,7 @@ async function follow(client: EmpikClient, svc: EmpikServiceLike, table: OfferTa
       refused_hash: attemptHash(imp.kind, { contentHash: l.content_hash, price: l.price, quantity: l.quantity }),
       retry_at: new Date(now.getTime() + REFUSED_PAUSE_MS),
       /* Refused before it existed: whoever makes this offer later, it is not the plugin's. */
-      ...(imp.kind === "offers" && row?.listed !== true ? { origin: null } : {}),
+      ...(imp.kind === "offers" && named && row?.listed !== true ? { origin: null } : {}),
     })
   }
   if (status.kind === "pending") {
@@ -168,12 +171,13 @@ async function follow(client: EmpikClient, svc: EmpikServiceLike, table: OfferTa
     return true
   }
   const refused = status.errors > 0 || status.report ? parseReport(await client.readText(reportPath(imp))) : new Map<string, string>()
-  /* Errors nobody can read: no line counts as taken. */
-  const unreadable = status.errors > 0 && ![...refused.keys()].some((sku) => imp.lines.some((l) => l.sku === sku))
+  /* Fewer lines named than refused: nobody knows which ones went through, so none counts as taken. */
+  const unreadable = imp.lines.filter((l) => refused.has(l.sku)).length < status.errors
   for (const l of imp.lines) {
-    const message = unreadable ? `Empik refused ${status.errors} lines of the file without naming them` : refused.get(l.sku)
+    const named = refused.get(l.sku)
+    const message = named ?? (unreadable ? `Empik refused lines of the file (${status.errors}) without naming all of them` : undefined)
     if (message) {
-      refuse(l, message)
+      refuse(l, message, named !== undefined)
       continue
     }
     counts.accepted++
@@ -193,25 +197,31 @@ async function follow(client: EmpikClient, svc: EmpikServiceLike, table: OfferTa
 
 /* ---- 2. the offer list -------------------------------------------------- */
 
+/**
+ * Every offer of the shop. `complete` only when as many DIFFERENT offers came
+ * as Empik counts: pages are cut by position, so a list that moves while it is
+ * read repeats one offer and skips another. Sorted by title, because the
+ * default order (price) moves with every price change.
+ */
 async function remoteOffers(client: EmpikClient): Promise<{ offers: Map<string, RemoteOffer>; complete: boolean }> {
   const offers = new Map<string, RemoteOffer>()
-  let read = 0
+  const seen = new Set<string>()
   for (let offset = 0; offset < 1_000_000; offset += LIMITS.page) {
-    const body = await client.read<{ offers?: unknown; total_count?: unknown } | null>("/api/offers", { max: LIMITS.page, offset })
+    const body = await client.read<{ offers?: unknown; total_count?: unknown } | null>("/api/offers", { max: LIMITS.page, offset, sort: "productTitle" })
     if (!body || !Array.isArray(body.offers)) throw new Error("Empik GET /api/offers: the answer holds no offers")
-    read += body.offers.length
     for (const raw of body.offers) {
+      seen.add(String((raw as { offer_id?: unknown } | null)?.offer_id))
       const offer = parseRemoteOffer(raw)
       if (offer) offers.set(offer.sku, offer)
     }
     const total = typeof body.total_count === "number" ? body.total_count : null
-    if (body.offers.length === 0 || body.offers.length < LIMITS.page || (total !== null && read >= total)) return { offers, complete: total === null || read >= total }
+    if (body.offers.length === 0 || body.offers.length < LIMITS.page || (total !== null && seen.size >= total)) return { offers, complete: total === null || seen.size >= total }
   }
   return { offers, complete: false }
 }
 
 /** The rows learn what Empik has. `busy` rows wait for their own file. */
-function applyList(table: OfferTable, list: { offers: Map<string, RemoteOffer>; complete: boolean }, busy: ReadonlySet<string>): number {
+function applyList(table: OfferTable, list: { offers: Map<string, RemoteOffer>; complete: boolean }, busy: ReadonlyMap<string, number>): number {
   let matched = 0
   for (const r of table.rows.values()) {
     /* Only the row keyed by the SKU itself: a SKU two variants share matches neither. */
@@ -281,6 +291,14 @@ export async function runEmpikCatalogSync(scope: Scope, input: { trigger?: strin
       }
     }
 
+    /*
+     * Units Empik buyers took that Medusa does not hold yet are not offered
+     * twice. Read BEFORE the stock: an order imported in between counts
+     * twice for one run, never not at all.
+     */
+    const open = await svc.listEmpikOrders({ ...orderScope(o), ...takenUnits() }, { take: null, select: ["id", "lines"] })
+    const demand = demandOf(open.map((r) => ({ lines: Array.isArray(r.lines) ? (r.lines as StoredLine[]) : null })))
+
     let catalog
     try {
       catalog = await loadEmpikCatalog(queryOf(scope), o, taxesOf(scope))
@@ -290,9 +308,6 @@ export async function runEmpikCatalogSync(scope: Scope, input: { trigger?: strin
       return { status: "failed", error: errorText(err), code }
     }
 
-    /* Units Empik buyers took that Medusa does not know yet are not offered twice. */
-    const open = await svc.listEmpikOrders({ demo: o.demo, medusa_order_id: null, empik_state: [...OPEN_STATES], state: { $ne: "ignored" } }, { take: null, select: ["id", "lines"] })
-    const demand = demandOf(open.map((r) => ({ lines: Array.isArray(r.lines) ? (r.lines as StoredLine[]) : null })))
     /* Demo variants rarely have an EAN: a made-up one shows the whole path. */
     const variants = o.demo ? catalog.variants.map((v) => ({ ...v, ean: v.ean ?? demoEan(v.id) })) : catalog.variants
     const duplicates = duplicateSkus(variants)
@@ -322,7 +337,7 @@ export async function runEmpikCatalogSync(scope: Scope, input: { trigger?: strin
 
     const followAll = async () => {
       const left: PendingImport[] = []
-      for (const imp of pending) {
+      for (const imp of offersLast(pending)) {
         let ended = false
         await guard(`${imp.kind} file`, async () => {
           ended = await follow(client as EmpikClient, svc, table, imp, followed)
@@ -331,16 +346,21 @@ export async function runEmpikCatalogSync(scope: Scope, input: { trigger?: strin
       }
       pending = left
     }
-    const busyOffers = () => new Set(pending.filter((i) => i.kind === "offers").flatMap((i) => i.lines.map((l) => l.row_id)))
+    const busyOffers = () => new Map(pending.filter((i) => i.kind === "offers").flatMap((i) => i.lines.map((l) => [l.row_id, l.quantity ?? 0] as const)))
     const readList = async () => {
       const at = new Date()
-      applyList(table, await remoteOffers(client as EmpikClient), busyOffers())
+      let list = await remoteOffers(client as EmpikClient)
+      for (let again = 0; again < 2 && !list.complete; again++) list = await remoteOffers(client as EmpikClient)
+      applyList(table, list, busyOffers())
       await table.flush()
-      await writeCursor(sql, OFFER_LIST, account, at.toISOString())
+      /* Nothing is created or written off from half a list. */
+      if (!list.complete) throw new Error("the list changed while it was read; the next run reads it again")
+      await writeCursor(sql, OFFER_LIST, LAST_LIST, `${account} ${at.toISOString()}`)
     }
 
     if (client) {
-      const listAt = timeOf(await readCursor(sql, OFFER_LIST, account))
+      const lastList = await readCursor(sql, OFFER_LIST, LAST_LIST)
+      const listAt = lastList?.startsWith(`${account} `) ? timeOf(lastList.slice(account.length + 1)) : null
       if (listAt === null) {
         /* The first read of this account: whatever the rows say is about another one. */
         for (const imp of pending) await svc.updateEmpikImports([{ id: imp.id, status: "failed", lines: null, finished_at: new Date(), last_error: "Sent to another Empik account." }])

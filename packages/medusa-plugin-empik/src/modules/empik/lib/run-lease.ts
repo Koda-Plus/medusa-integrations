@@ -43,14 +43,19 @@ export async function ensureLeaseRow(sql: SqlRunner, id: string): Promise<void> 
   await sql.raw(`insert into ${W} ("id") values (?) on conflict ("id") do nothing`, [id])
 }
 
-/** Where the next read starts (an ISO date), for the account it was written for; null for another account or the first read. */
-export async function readCursor(sql: SqlRunner, id: string, mode: string): Promise<string | null> {
-  const value = rowsOf<{ cursor: string | null }>(await sql.raw(`select "cursor" from ${W} where "id" = ?`, [id]))[0]?.cursor
-  return value?.startsWith(`${mode}:`) ? value.slice(mode.length + 1) : null
+/*
+ * A cursor row per account (`orders-run@production`): a look at staging in
+ * between does not lose where production was.
+ */
+const cursorId = (id: string, account: string) => `${id}@${account}`
+
+/** Where the next read of this account starts (an ISO date); null before its first read. */
+export async function readCursor(sql: SqlRunner, id: string, account: string): Promise<string | null> {
+  return rowsOf<{ cursor: string | null }>(await sql.raw(`select "cursor" from ${W} where "id" = ?`, [cursorId(id, account)]))[0]?.cursor ?? null
 }
 
-export async function writeCursor(sql: SqlRunner, id: string, mode: string, at: string): Promise<void> {
-  await sql.raw(`insert into ${W} ("id", "cursor") values (?, ?) on conflict ("id") do update set "cursor" = excluded."cursor", "updated_at" = now()`, [id, `${mode}:${at}`])
+export async function writeCursor(sql: SqlRunner, id: string, account: string, at: string): Promise<void> {
+  await sql.raw(`insert into ${W} ("id", "cursor") values (?, ?) on conflict ("id") do update set "cursor" = excluded."cursor", "updated_at" = now()`, [cursorId(id, account), at])
 }
 
 /** Runs `fn` under the database lease `id`; null when another process holds it. */

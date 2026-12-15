@@ -71,6 +71,7 @@ export class Migration20261215180000 extends Migration {
       create table if not exists "empik_order" (
         "id" text not null,
         "empik_order_id" text not null,
+        "account" text null,
         "state" text not null default 'new',
         "empik_state" text null,
         "total" jsonb null,

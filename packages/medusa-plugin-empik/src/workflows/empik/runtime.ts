@@ -79,6 +79,8 @@ export function chunks<T>(list: readonly T[], size: number): T[][] {
   return out
 }
 
+/** The message of anything thrown. A failed core workflow throws a plain object with a message, not an Error. */
 export function errorText(err: unknown): string {
-  return (err instanceof Error ? err.message : String(err)).slice(0, 500)
+  const message = err && typeof err === "object" ? (err as { message?: unknown }).message : err
+  return (typeof message === "string" && message ? message : err instanceof Error ? err.name : typeof err === "object" ? JSON.stringify(err) : String(err)).slice(0, 500)
 }

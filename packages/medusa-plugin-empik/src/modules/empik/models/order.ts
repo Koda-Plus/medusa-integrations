@@ -13,6 +13,8 @@ const EmpikOrder = model
   .define("empik_order", {
     id: model.id({ prefix: "eord" }).primaryKey(),
     empik_order_id: model.text(),
+    /* The Empik account it was read from (store.ts, accountOf): staging orders never mix with production. */
+    account: model.text().nullable(),
     state: model.text().default("new"),
     empik_state: model.text().nullable(),
     /* `{ amount, currency_code }` in major units, as Empik sent it. */

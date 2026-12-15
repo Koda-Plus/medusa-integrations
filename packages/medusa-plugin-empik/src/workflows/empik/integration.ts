@@ -5,7 +5,7 @@ import { integrationEn, integrationPl } from "../../modules/empik/lib/integratio
 import { KIT_META } from "../../modules/empik/lib/kit-meta"
 import { integrationRoutes, type MessageDraft, type SummaryDraft } from "../../modules/empik/lib/kit-routes"
 import { ACCEPTANCE_STATE, IMPORT_MAX_ATTEMPTS, WRITE_MAX_ATTEMPTS, type EmpikWrites } from "../../modules/empik/lib/order-input"
-import { empikSvc, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
+import { empikSvc, orderScope, type EmpikServiceLike, type Row } from "../../modules/empik/lib/store"
 import { modeOf, stateOf, writerRows } from "./writers"
 
 /**
@@ -37,17 +37,18 @@ function sqlOrNull(scope: { resolve: (key: string) => unknown }): SqlRunner | nu
 }
 
 /** Imported orders whose writes wait for a person, counted in the database (every row, no cap). */
-async function writesAttention(svc: EmpikServiceLike, sql: SqlRunner | null, demo: boolean): Promise<{ count: number; capped: boolean }> {
+async function writesAttention(svc: EmpikServiceLike, sql: SqlRunner | null): Promise<{ count: number; capped: boolean }> {
+  const o = svc.getOptions()
   if (sql) {
     const result = await sql.raw(
       `select count(*)::int as "n" from "${ORDER_TABLE}"
-       where "demo" = ? and "state" = 'imported' and "deleted_at" is null
+       where "account" like ? and "state" = 'imported' and "deleted_at" is null
          and ("empik_writes"->>'attention' is not null or coalesce(("empik_writes"->>'attempts')::int, 0) >= ?)`,
-      [demo, WRITE_MAX_ATTEMPTS],
+      [o.demo ? "demo" : `${o.environment}%`, WRITE_MAX_ATTEMPTS],
     )
     return { count: Number(rowsOf<{ n: number }>(result)[0]?.n ?? 0), capped: false }
   }
-  const rows = await svc.listEmpikOrders({ demo, state: "imported" }, { take: WRITES_SCAN, order: { updated_at: "DESC" }, select: ["id", "empik_writes"] })
+  const rows = await svc.listEmpikOrders({ ...orderScope(o), state: "imported" }, { take: WRITES_SCAN, order: { updated_at: "DESC" }, select: ["id", "empik_writes"] })
   return { count: rows.filter((r) => writesNeedPerson(writesOf(r))).length, capped: rows.length >= WRITES_SCAN }
 }
 
@@ -109,7 +110,7 @@ export const empikIntegration = integrationRoutes({
     const o = svc.getOptions()
     if (entity === "order") {
       /* The order is Empik's when a row of the current mode names it: never order metadata. */
-      const rows = await svc.listEmpikOrders({ demo: o.demo, medusa_order_id: ids }, { take: ids.length * 2, select: ORDER_LITE })
+      const rows = await svc.listEmpikOrders({ ...orderScope(o), medusa_order_id: ids }, { take: ids.length * 2, select: ORDER_LITE })
       const statusArmed = (await writerStates(svc)).find((w) => w.key === "orderStatus")?.effective ?? false
       for (const r of rows) {
         const id = String(r.medusa_order_id ?? "")
@@ -138,14 +139,15 @@ export const empikIntegration = integrationRoutes({
   async count(ctx) {
     const svc = empikSvc(ctx.scope)
     const demo = svc.getOptions().demo
+    const scope = orderScope(svc.getOptions())
     const [[, acceptance], [, returns], [, held], [, exhausted], writes, [, offerErrors], writers] = await Promise.all([
       /* A question of the plugin (no stock, an unknown SKU) while Empik waits for the decision. */
-      svc.listAndCountEmpikOrders({ demo, state: "new", empik_state: ACCEPTANCE_STATE, problems: { $ne: null } }, { take: 1, select: ["id"] }),
-      svc.listAndCountEmpikOrders({ demo, return_open: true }, { take: 1, select: ["id"] }),
-      svc.listAndCountEmpikOrders({ demo, state: "held" }, { take: 1, select: ["id"] }),
+      svc.listAndCountEmpikOrders({ ...scope, state: "new", empik_state: ACCEPTANCE_STATE, problems: { $ne: null } }, { take: 1, select: ["id"] }),
+      svc.listAndCountEmpikOrders({ ...scope, return_open: true }, { take: 1, select: ["id"] }),
+      svc.listAndCountEmpikOrders({ ...scope, state: "held" }, { take: 1, select: ["id"] }),
       /* A failed import still retrying is not a person's job yet. */
-      svc.listAndCountEmpikOrders({ demo, state: "failed", attempts: { $gte: IMPORT_MAX_ATTEMPTS } }, { take: 1, select: ["id"] }),
-      writesAttention(svc, sqlOrNull(ctx.scope as unknown as { resolve: (key: string) => unknown }), demo),
+      svc.listAndCountEmpikOrders({ ...scope, state: "failed", attempts: { $gte: IMPORT_MAX_ATTEMPTS } }, { take: 1, select: ["id"] }),
+      writesAttention(svc, sqlOrNull(ctx.scope as unknown as { resolve: (key: string) => unknown })),
       svc.listAndCountEmpikOffers({ demo, state: "error" }, { take: 1, select: ["id"] }),
       writerStates(svc),
     ])
