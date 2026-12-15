@@ -7,6 +7,10 @@
 - The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the InPost mark in white on InPost yellow.
 
+### Fixed
+
+- An order shipped outside Medusa whose shipment appears only after the fulfillment (the ERP document, e.g. `wz_numer`, written before the warehouse app sends the parcel and leaves `{ shipment_id }` under another `skipMetadataKeys` key) no longer stays skipped for good: the status pass tracks that shipment read only (rows up to 14 days old, never a row a person skipped, never a shipment already on another row).
+
 ## 0.4.0 (2026-11-11)
 
 - InPost returns on the InPost Returns API (InPost Group developer portal, the current "Szybkie Zwroty"). The store creates the return of an order and InPost answers with a short drop-off code the customer types at any Paczkomat (nothing to print) or, without the code, a label. New options `returnsClientId`, `returnsClientSecret`, `returnsOrganizationId` (a UUID, not the ShipX organization id), `returnsEnvironment` (`stage` or `production`, `stage` by default with `sandbox: true`), `returnsWriter` (a hard switch, off by default, on in demo mode) and `returnExpirationDays` (7 to 90). A new writer, "Returns in InPost", armed per mode in Settings.

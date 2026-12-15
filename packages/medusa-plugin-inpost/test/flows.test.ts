@@ -80,6 +80,31 @@ test("an order shipped outside Medusa is skipped; with a shipment id in the key,
   assert.equal(fake.calls.filter((c) => c.method === "POST").length, 0)
 })
 
+test("a row skipped by an ERP key tracks the shipment the warehouse app names later; once, never a manual skip", async () => {
+  const fake = new FakeShipx()
+  fake.shipments.set("777", { id: 777, status: "confirmed", tracking_number: "7".repeat(24), reference: "OMS" })
+  const s = setup({ ...LIVE, skipMetadataKeys: ["inpost_shipment", "wz_numer"] }, [lockerOrder(LOCKER_DATA, { metadata: { wz_numer: "WZ 2707/0CB/2026" } })], fake)
+  const row = await recorded(s)
+  assert.equal(row.state, "skipped")
+  assert.equal((await runSync(s.container, "schedule"))?.adopted, 0, "no shipment named yet: stays skipped")
+  s.orders.get("order_01KODASUPPLY000000000001")!.metadata = { wz_numer: "WZ 2707/0CB/2026", inpost_shipment: { shipment_id: 777 } }
+  const stats = await runSync(s.container, "schedule")
+  assert.equal(stats?.adopted, 1)
+  const after = s.parcels.rows[0]
+  assert.equal(after.state, "created")
+  assert.equal(after.external, true)
+  assert.equal(after.shipment_id, "777")
+  assert.equal(after.skip_reason, "inpost_shipment")
+  assert.equal(after.status, "confirmed", "read in the same pass, never created")
+  assert.equal(fake.calls.filter((c) => c.method === "POST").length, 0)
+  assert.equal((await runSync(s.container, "manual"))?.adopted, 0, "adopted once")
+  const manual = setup({ ...LIVE, skipMetadataKeys: ["inpost_shipment"] }, [lockerOrder()], fake)
+  const r2 = await recorded(manual)
+  await skipParcel(manual.container, r2.id, "user_1")
+  manual.orders.get("order_01KODASUPPLY000000000001")!.metadata = { inpost_shipment: { shipment_id: 777 } }
+  assert.equal((await runSync(manual.container, "schedule"))?.adopted, 0, "a person's skip is never undone")
+})
+
 test("a fulfillment another system marks as shipped outside Medusa is skipped without any option, never a second parcel", async () => {
   const marked = (metadata: Row) => {
     const o = lockerOrder()

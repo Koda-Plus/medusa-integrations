@@ -68,3 +68,19 @@ export function externalShipmentId(value: unknown): string | null {
   if (Array.isArray(v.shipment_ids)) return asId(v.shipment_ids[0])
   return null
 }
+
+/**
+ * The first configured key whose value names a ShipX shipment, with that id:
+ * `{ key: "inpost_shipment", shipmentId: "123" }`, or null. Used for a row
+ * already skipped by another key (an ERP document written before the
+ * warehouse app sent the parcel): when the shipment shows up later, the
+ * status pass tracks it.
+ */
+export function namedExternalShipment(metadata: Record<string, unknown> | null | undefined, keys: readonly string[]): { key: string; shipmentId: string } | null {
+  if (!metadata || typeof metadata !== "object") return null
+  for (const key of keys) {
+    const id = externalShipmentId(metadata[key])
+    if (id) return { key, shipmentId: id }
+  }
+  return null
+}

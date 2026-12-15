@@ -25,7 +25,7 @@ import { demoNextStatus, demoShipmentId, demoTrackingNumber, searchDemoPoints } 
 import type { ParcelRow } from "../../modules/inpost/lib/dto"
 import { describeError, InpostApiError } from "../../modules/inpost/lib/errors"
 import { createdEvents, statusEvents, type EventSourceRow } from "../../modules/inpost/lib/events"
-import { externalShipmentId, shippedOutsideKey, shippedOutsideFulfillment } from "../../modules/inpost/lib/guards"
+import { externalShipmentId, namedExternalShipment, shippedOutsideKey, shippedOutsideFulfillment } from "../../modules/inpost/lib/guards"
 import { isLockerCode, normalizeLockerCode } from "../../modules/inpost/lib/lockers"
 import { formatMinor } from "../../modules/inpost/lib/money"
 import { canCallShipx } from "../../modules/inpost/lib/options"
@@ -49,6 +49,7 @@ import {
   isInpostProvider,
   listParcels,
   loadOrder,
+  queryOf,
   recordEvent,
   resolveOptional,
   settingsOf,
@@ -127,6 +128,64 @@ async function requireArmed(scope: Scope, writer: "shipment" | "fulfillmentStatu
   }
   if (!(await isArmed(svc, writer))) throw new ActionError(409, "not_armed", "Arm the writer in Settings first (InPost, Settings, Writers).")
   if (writer === "shipment" && !o.demo && !canCallShipx(o)) throw new ActionError(409, "not_configured", `InPost is not configured: ${svc.missingOptions().join(", ")}.`)
+}
+
+/* ------------------------------------------------------------------ */
+/* Shipments another system sent after the fulfillment was recorded    */
+/* ------------------------------------------------------------------ */
+
+/** How far back the status pass looks for skipped rows whose shipment appeared later. */
+export const LATE_SHIPMENT_MAX_AGE_DAYS = 14
+
+/**
+ * Rows skipped because the order was shipped outside Medusa, whose order now
+ * names a ShipX shipment under a configured key, start tracking it (read
+ * only, never canceled or paid from here). The common case: the ERP document
+ * (a key like `wz_numer`) is written before the warehouse app sends the
+ * parcel and leaves `{ shipment_id }` in the order metadata. One query reads
+ * the metadata of all candidates; a shipment already on another row is left
+ * alone. Returns how many rows were adopted.
+ */
+export async function adoptLateShipments(scope: Scope, limit = 200): Promise<number> {
+  const svc = inpostService(scope)
+  const o = svc.getOptions()
+  if (svc.isDemo() || o.skipMetadataKeys.length === 0) return 0
+  const since = new Date(Date.now() - Math.min(o.pollMaxAgeDays, LATE_SHIPMENT_MAX_AGE_DAYS) * 24 * 3600 * 1000)
+  const rows = (
+    await listParcels(svc, { demo: false, state: "skipped", shipment_id: null, created_at: { $gte: since } }, { take: limit, order: { created_at: "DESC" } })
+  ).filter((r) => r.skip_reason !== "manual")
+  if (rows.length === 0) return 0
+  const ids = [...new Set(rows.map((r) => r.order_id))]
+  const { data } = await queryOf(scope).graph({ entity: "order", fields: ["id", "metadata"], filters: { id: ids } })
+  const metaOf = new Map((data as Array<{ id: string; metadata?: Record<string, unknown> | null }>).map((x) => [x.id, x.metadata ?? null]))
+  const store = storeFor(scope)
+  let adopted = 0
+  for (const row of rows) {
+    const named = namedExternalShipment(metaOf.get(row.order_id), o.skipMetadataKeys)
+    if (!named) continue
+    if ((await listParcels(svc, { demo: false, shipment_id: named.shipmentId }, { take: 1 })).length > 0) continue
+    const after = await store.transition(row.id, ["skipped"], {
+      state: "created",
+      shipment_id: named.shipmentId,
+      external: true,
+      created_by: "external",
+      skip_reason: named.key,
+      shipment_created_at: now(),
+    })
+    if (!after) continue
+    adopted += 1
+    await recordEvent(scope, {
+      parcel_id: row.id,
+      order_id: row.order_id,
+      shipment_id: named.shipmentId,
+      kind: "action",
+      source: "system",
+      message: `The order now names shipment ${named.shipmentId} (${named.key}), sent outside Medusa after the fulfillment: it is tracked, nothing is created.`,
+      data: { action: "recorded", outcome: "tracked", guard: named.key },
+      demo: false,
+    })
+  }
+  return adopted
 }
 
 /* ------------------------------------------------------------------ */

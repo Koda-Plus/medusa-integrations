@@ -4,7 +4,9 @@
  *
  *   1. creates that never finished (the process died) become `unknown`,
  *      shipments and returns alike
- *   2. `unknown` rows are looked up in ShipX (never sent again blindly)
+ *   2. `unknown` rows are looked up in ShipX (never sent again blindly);
+ *      skipped rows whose order now names a shipment (sent outside Medusa
+ *      after the fulfillment) start tracking it
  *   3. open shipments are read again, the never read and the oldest read
  *      first, at most 100 a pass and each at most every 25 minutes; the
  *      database picks them (final statuses and shipments older than
@@ -26,7 +28,7 @@ import { canCallShipx } from "../../modules/inpost/lib/options"
 import { FINAL_STATUSES, isPickedUp } from "../../modules/inpost/lib/statuses"
 import { DEMO_SEED_ACTOR } from "../../modules/inpost/lib/demo"
 import { ensureDemoSeed } from "./demo"
-import { createShipment, lookupUnknown, refreshParcel, requestPickup } from "./parcels"
+import { adoptLateShipments, createShipment, lookupUnknown, refreshParcel, requestPickup } from "./parcels"
 import { expireReturnLeases } from "./returns"
 import { exclusive, inpostService, isArmed, listParcels, recordEvent, storeFor, writerStates, type Scope } from "./runtime"
 import { syncFulfillmentStatus } from "./status-writer"
@@ -34,6 +36,7 @@ import { syncFulfillmentStatus } from "./status-writer"
 export interface SyncStats {
   expired: number
   lookedUp: number
+  adopted: number
   read: number
   changed: number
   created: number
@@ -67,7 +70,7 @@ export async function runSync(scope: Scope, trigger: "schedule" | "manual"): Pro
     const o = svc.getOptions()
     const demo = o.demo
     const store = storeFor(scope)
-    const stats: SyncStats = { expired: 0, lookedUp: 0, read: 0, changed: 0, created: 0, pickups: 0, marked: 0, pruned: 0, errors: [] }
+    const stats: SyncStats = { expired: 0, lookedUp: 0, adopted: 0, read: 0, changed: 0, created: 0, pickups: 0, marked: 0, pruned: 0, errors: [] }
     const note = (label: string, err: unknown) => {
       if (stats.errors.length < 10) stats.errors.push(`${label}: ${svc.mask((err as Error)?.message ?? String(err)).slice(0, 300)}`)
     }
@@ -94,6 +97,14 @@ export async function runSync(scope: Scope, trigger: "schedule" | "manual"): Pro
         } catch (err) {
           note(`lookup ${row.id}`, err)
         }
+      }
+    }
+
+    if (!demo) {
+      try {
+        stats.adopted = await adoptLateShipments(scope)
+      } catch (err) {
+        note("adopt", err)
       }
     }
 
@@ -159,7 +170,7 @@ export async function runSync(scope: Scope, trigger: "schedule" | "manual"): Pro
       note("prune", err)
     }
 
-    const counts = { read: stats.read, changed: stats.changed, lookedUp: stats.lookedUp, created: stats.created, pickups: stats.pickups, marked: stats.marked, expired: stats.expired, errors: stats.errors.length, durationMs: Date.now() - started }
+    const counts = { read: stats.read, changed: stats.changed, lookedUp: stats.lookedUp, adopted: stats.adopted, created: stats.created, pickups: stats.pickups, marked: stats.marked, expired: stats.expired, errors: stats.errors.length, durationMs: Date.now() - started }
     await recordEvent(scope, {
       parcel_id: null,
       order_id: null,
@@ -170,8 +181,8 @@ export async function runSync(scope: Scope, trigger: "schedule" | "manual"): Pro
       data: counts,
       demo,
     })
-    if (stats.changed > 0 || stats.errors.length > 0 || stats.created > 0) {
-      svc.getLogger().info(`[inpost] status pass: ${stats.read} read, ${stats.changed} changed, ${stats.created} created, ${stats.errors.length} errors`)
+    if (stats.changed > 0 || stats.errors.length > 0 || stats.created > 0 || stats.adopted > 0) {
+      svc.getLogger().info(`[inpost] status pass: ${stats.read} read, ${stats.changed} changed, ${stats.adopted} adopted, ${stats.created} created, ${stats.errors.length} errors`)
     }
     return stats
   })
