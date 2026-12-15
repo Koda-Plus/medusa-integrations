@@ -57,6 +57,7 @@ const KitPage = () => {
         <IntegrationHeader
           icon={<KitIcon width={30} height={30} />}
           title={t("title")}
+          featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-kit", labels: community.featured }}
           badges={<ModeBadges status={s} />}
           description={t("subtitle")}
           points={[

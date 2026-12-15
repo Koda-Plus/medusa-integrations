@@ -395,6 +395,7 @@ function Header({
     <IntegrationHeader
       icon={<AllegroIcon width={30} height={30} />}
       title={t("title")}
+      featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-allegro", labels: community.featured }}
       badges={
         <>
           {!loading ? (

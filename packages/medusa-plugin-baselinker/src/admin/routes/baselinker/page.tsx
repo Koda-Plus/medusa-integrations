@@ -335,6 +335,7 @@ function Header({
     <IntegrationHeader
       icon={<BaseLinkerIcon width={30} height={30} />}
       title={t("title")}
+      featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-baselinker", labels: community.featured }}
       badges={
         status ? (
           <ModeBadge color={state.tone} label={t(`mode.${state.key}`)} title={t("demo.label")}>

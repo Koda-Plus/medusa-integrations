@@ -317,6 +317,7 @@ function Header({
     <IntegrationHeader
       icon={<DpdMark />}
       title={t("title")}
+      featured={{ url: "https://medusajs.com/integrations/@koda-plusmedusa-plugin-dpd", labels: community.featured }}
       badges={
         status ? (
           <>
