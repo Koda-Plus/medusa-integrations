@@ -165,7 +165,7 @@ export function OrdersSection({ status }: { status: StatusResponse }) {
           </InlineTip>
         </div>
       ) : list.isLoading ? (
-        <KitSkeletonRows cols={4} rows={5} />
+        <table className="w-full"><tbody><KitSkeletonRows cols={4} rows={5} /></tbody></table>
       ) : rows.length === 0 ? (
         <EmptyState icon={q ? <MagnifyingGlass /> : <ShoppingCart />} title={q || filter ? t("list.noMatch") : t("orders.empty")} points={q || filter ? [] : [{ icon: <ArrowPath />, text: t("orders.emptyHint") }]} />
       ) : (

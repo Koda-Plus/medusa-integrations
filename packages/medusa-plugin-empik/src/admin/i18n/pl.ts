@@ -173,7 +173,7 @@ const pl = {
       },
       demo: {
         title: "Wypróbuj w trybie demo",
-        p1: "demo: true symuluje Empik w procesie: oferty, odmowy, zamówienia i zwrot, wszystko z flagą demo. Nic nie trafia do Empiku. Przed startem wyłącz ten tryb.",
+        p1: "demo: true symuluje Empik w procesie: oferty, brak kart produktu, zamówienia i zwrot, wszystko z flagą demo. Nic nie trafia do Empiku. Przed startem wyłącz ten tryb.",
         check: "Obok tytułu widać oznaczenie Demo.",
       },
       key: {
@@ -376,7 +376,7 @@ const pl = {
     all: "Wszystkie",
     waiting: "Twoja decyzja",
     returns: "Zwroty",
-    search: "Szukaj po numerze Empiku lub Medusy",
+    search: "Numer z Empiku lub Medusy",
     empty: "Jeszcze nie ma zamówień z Empiku",
     emptyHint: "Nowe zamówienia przyjdą przy następnym odczycie",
     noLines: "Brak pozycji",

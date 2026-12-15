@@ -168,7 +168,7 @@ const en = {
       },
       demo: {
         title: "Try it in demo mode",
-        p1: "demo: true simulates Empik in the process: offers, refusals, orders and a return, all flagged demo. Nothing reaches Empik. Turn it off before you go live.",
+        p1: "demo: true simulates Empik in the process: offers, missing product cards, orders and a return, all flagged demo. Nothing reaches Empik. Turn it off before you go live.",
         check: "The Demo badge shows next to the title.",
       },
       key: {
@@ -365,7 +365,7 @@ const en = {
     all: "All",
     waiting: "Your decision",
     returns: "Returns",
-    search: "Search the Empik or Medusa order id",
+    search: "Empik or Medusa number",
     empty: "No Empik orders yet",
     emptyHint: "New orders come with the next read",
     noLines: "No items",

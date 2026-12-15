@@ -26,7 +26,7 @@ module.exports = defineConfig({
 })
 ```
 
-Every option is optional and nothing stops Medusa from starting. The admin page says what is missing. Try it first with `demo: true`: a simulated Empik runs in the process, with refused lines, sample orders and a return. Nothing reaches Empik.
+Every option is optional and nothing stops Medusa from starting. The admin page says what is missing. Try it first with `demo: true`: a simulated Empik runs in the process, with variants that have no product card, a sample order every half an hour and, after the second one, a return. Nothing reaches Empik. Demo orders reserve no stock, so Medusa does not let you fulfil them.
 
 ## Before you go live
 
@@ -60,7 +60,7 @@ Every variant of the sales channel is one Empik offer. The variant SKU is the of
 
 - An offer already on Empik under the same SKU is taken over, never doubled. The plugin changes only its quantity and price, the rest stays as you set it.
 - A variant without an offer gets one when Empik has a product card with its EAN, and the variant has a price and stock. Offers the plugin created are updated whole.
-- Quantity is the stock in the channel's locations, less the buffer, less the units of Empik orders not imported yet. A variant without managed stock counts as 999.
+- Quantity is the stock in the channel's locations, less the buffer, less the units of Empik orders Medusa does not hold yet (not imported, or an import that failed). A variant without managed stock counts as 999.
 - The price is gross, calculated for the region. Empik replaces the whole price setup of an offer when its price changes, so a discount set in the Empik panel is lost with it.
 - A variant with a problem (no SKU, no or wrong EAN, no card, no price, a net price, unknown stock, a SKU used twice) is not sent; the admin says why. An offer whose variant left the channel or got such a problem goes to quantity 0. The plugin never deletes offers.
 - Empik works through every file on its own time. The plugin reads the result and the error report, and only a confirmed line counts as done. A refused line is shown with Empik's reason and tried again after an hour, or as soon as the value changes.
@@ -77,13 +77,14 @@ An order whose every item is a variant of the store with enough stock is accepte
 
 ### Into Medusa (the orders writer)
 
-An order Empik says is ready to ship becomes a Medusa order: the Empik prices, the address read fresh at import time, the pickup point code, the tax number for the invoice, a captured payment unless it is cash on delivery. It is placed like any other order (reservations, `order.placed`), so invoicing and the ERP see it.
+An order Empik says is ready to ship becomes a Medusa order: the Empik prices, the address read fresh at import time, the pickup point code, the tax number for the invoice, a captured payment unless it is cash on delivery or Empik has not charged the buyer yet. It is placed like any other order (reservations, `order.placed`), so invoicing and the ERP see it.
 
 - One Medusa order per Empik order, also with two servers: the import is claimed in one SQL statement and the id of the Medusa draft is saved at once. An import that stopped halfway without that id waits for a person instead of risking a second order.
 - Orders that were already being packed when the plugin read Empik for the first time wait for a person: somebody may have put them into the store by hand.
 - An item that matches no variant, an incomplete address, net prices or another currency hold the order. A failed import is tried 5 times with growing pauses, then waits for a person.
 - The order is created with `no_notification` and `metadata.marketplace_order_ref` (`empik:<id>`): if your store sends its own e-mail on `order.placed`, skip the orders that have that key.
-- An order cancelled on Empik is cancelled in Medusa while nothing was fulfilled; otherwise it waits for a person.
+- An order cancelled on Empik is cancelled in Medusa while nothing was fulfilled; otherwise it waits for a person. When Empik cancels only a part, the order says which items: change the Medusa order before you ship it.
+- Every order row belongs to the Empik account it was read from, so orders of staging never mix with production.
 
 ### Back to Empik (the order status writer)
 
@@ -139,7 +140,7 @@ Set the quantities on Empik to 0 or close the shop in the panel if you stop sell
 
 ## Compatibility
 
-Medusa 2.12 or later (tested on 2.15.3), Node 20 or later.
+Medusa 2.12 or later (tested on 2.12.6 and 2.24.1), Node 20 or later.
 
 ## License
 

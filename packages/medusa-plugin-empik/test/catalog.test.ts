@@ -149,3 +149,18 @@ test("demo: made-up EANs are valid, the simulated shop refuses what has no card"
   assert.equal(maybeDemoOrder(state, 10_000_001), null)
   resetDemoState()
 })
+
+test("demo: the order before the newest one is delivered and comes back", async () => {
+  resetDemoState()
+  const state = demoState()
+  state.offers.set("A", { shop_sku: "A", offer_id: 1, ean: "x", price: 10, quantity: 5 })
+  const first = maybeDemoOrder(state, 1_800_000_000_000)
+  assert.ok(first)
+  state.orders.set(String(first.order_id), { ...first, order_state: "SHIPPING" })
+  const returns = async () => JSON.parse(await (await demoFetch(state)("https://demo.empik.invalid/api/returns", { method: "GET", headers: { Authorization: "k" } })).text()).data
+  assert.equal((await returns()).length, 0)
+  assert.ok(maybeDemoOrder(state, 1_800_002_000_000))
+  assert.equal(state.orders.get(String(first.order_id))?.order_state, "RECEIVED")
+  assert.equal((await returns())[0].order_id, first.order_id)
+  resetDemoState()
+})

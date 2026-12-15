@@ -124,6 +124,8 @@ export function maybeDemoOrder(state: DemoState, now: number): Json | null {
     order_additional_fields: [{ code: "customer-email", type: "STRING", value: "kupujacy@example.com" }, ...(locker ? [{ code: "delivery-point-name", type: "STRING", value: "WAW01A" }] : [])],
     order_lines: lines,
   }
+  /* Demo orders reserve no stock, so Medusa cannot ship them: the simulated courier delivers the previous ones. */
+  for (const o of [...state.orders.values()]) if (o.order_state === "SHIPPING") moveOrder(state, o, "RECEIVED", now)
   state.orders.set(id, order)
   state.lastOrderAt = now
   return order
@@ -179,7 +181,12 @@ export function demoFetch(state: DemoState = demoState(), now: () => number = Da
         const ids = (q.get("order_ids") ?? "").split(",")
         return answer(200, { order_documents: state.documents.filter((d) => ids.includes(d.order_id)) })
       }
-      if (path === "/api/returns") return answer(200, { data: [] })
+      if (path === "/api/returns") {
+        /* The first delivered order comes back. */
+        const back = [...state.orders.values()].find((o) => o.order_state === "SHIPPED" || o.order_state === "RECEIVED")
+        const at = back ? String(back.last_updated_date) : ""
+        return answer(200, { data: back ? [{ id: `R-${back.order_id}`, rma: `RMA-${back.order_id}`, order_id: back.order_id, state: "IN_PROGRESS", date_created: at, last_updated: at, return_lines: [{ order_line_id: (back.order_lines as Json[])[0]?.order_line_id, quantity: 1, reason_code: "CHANGED_MIND" }] }] : [] })
+      }
       const status = /^\/api\/offers\/(?:stock\/)?imports\/([^/]+)(?:\/(status|error_report))?$/.exec(path) ?? /^\/api\/offers\/pricing\/imports\/([^/]+)\/(error_report)$/.exec(path)
       const imp = state.imports.get(status?.[1] ?? q.get("import_id") ?? "")
       const summary = imp && { status: imp.status, lines_in_error: imp.errors.length, has_error_report: imp.errors.length > 0 }

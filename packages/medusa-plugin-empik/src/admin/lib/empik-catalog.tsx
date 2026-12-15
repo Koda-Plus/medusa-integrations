@@ -235,7 +235,7 @@ export function OffersSection({ status }: { status: StatusResponse }) {
           </InlineTip>
         </div>
       ) : list.isLoading ? (
-        <KitSkeletonRows cols={4} rows={5} />
+        <table className="w-full"><tbody><KitSkeletonRows cols={4} rows={5} /></tbody></table>
       ) : rows.length === 0 ? (
         <EmptyState icon={q ? <MagnifyingGlass /> : <SquaresPlus />} title={q || filter ? t("list.noMatch") : t("offers.empty")} points={q || filter ? [] : [{ icon: <ArrowPath />, text: t("offers.emptyHint") }]} />
       ) : (
