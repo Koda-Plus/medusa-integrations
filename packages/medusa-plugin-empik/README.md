@@ -1,6 +1,8 @@
 # Empik by Koda Plus
 
-Your Medusa catalog on Empik.pl, the Polish marketplace: variants sent as Empik products with prices and stock kept in step, Empik orders imported exactly once as Medusa orders, seller status and tracking sent back, from one page in the admin. Every write to Empik is off until you allow it in the options and a person arms it.
+Sell on Empik Marketplace (Poland) from Medusa: your variants as Empik offers with stock and prices kept in step, Empik orders accepted and imported exactly once as Medusa orders, parcel numbers, cancellations and invoices sent back, returns shown, from one page in the admin. Every write to Empik is off until you allow it in the options and a person arms it.
+
+Empik Marketplace runs on Mirakl; the plugin uses the Mirakl seller API on Empik's own hosts.
 
 ## Install
 
@@ -16,10 +18,7 @@ module.exports = defineConfig({
       resolve: "@koda-plus/medusa-plugin-empik",
       options: {
         apiKey: process.env.EMPIK_API_KEY,
-        catalog: {
-          dispatchTime: { unit: "day", period: 1 },
-        },
-        writes: { products: true, stock: true, orders: true, orderStatus: true },
+        writes: { offers: true, stock: true, acceptance: true, orders: true, orderStatus: true, documents: true },
         demo: process.env.EMPIK_DEMO === "true",
       },
     },
@@ -27,84 +26,120 @@ module.exports = defineConfig({
 })
 ```
 
-Every option is optional and nothing stops Medusa from starting. The admin page says what is missing. Try it first with `demo: true`: a simulated Empik runs in the process, sample orders arrive every 30 minutes, nothing reaches Empik.
+Every option is optional and nothing stops Medusa from starting. The admin page says what is missing. Try it first with `demo: true`: a simulated Empik runs in the process, with refused lines, sample orders and a return. Nothing reaches Empik.
+
+## Before you go live
+
+1. Generate the API key in the Empik seller panel: your user menu (top right), Klucz API. A new key switches the old one off, also in other tools that use it.
+2. Set the delivery charges in the panel: Ustawienia, Konfiguracja wysyłki, Opłaty za wysyłkę. Without them Empik hides every offer of the shop, and the API cannot set them. The admin page warns about it.
+3. Give every variant a SKU and an EAN (`ean`, else `barcode`).
+4. Check stock and prices in Medusa. Offers you already have on Empik are matched by SKU, and once the stock writer is armed their quantity and price are replaced with the ones from Medusa.
+
+Empik gives sellers a test account on a separate environment, on request: set `environment: "staging"` and use the key of that panel. Only Empik can place test orders there.
 
 ## Options
 
-- `apiKey`: the key from Panel Empik (Metoda integracji, Własna integracja po API). Keep it in `.env`.
-- `market`: `pl` (default) or `de`, sent as `X-EMPIK-MARKET`.
-- `baseUrl`: the Shop API address, https only. Default: production, `https://empik.pl/svc/shop-api`. Set it to the sandbox address Empik support gives you while testing. An address that is not https is refused and nothing is written.
-- `timeoutMs`: how long one Empik call may take, default 15000.
-- `catalog.regionId`, `catalog.salesChannelId`: where prices and products come from. Default: the first region in the market currency (PLN for `pl`, EUR for `de`) and the default sales channel.
-- `catalog.dispatchTime`: `{ unit: "hour" | "day" | "month", period }`, default one day.
-- `catalog.deliveryPriceList`: the name of the Empik delivery price list of the products. Default: the shop's default list. The connection check says whether Empik knows the name.
-- `catalog.intervalMinutes`: minutes between catalog syncs, default 15.
-- `orders.intervalMinutes`: minutes between reads of new orders, default 5.
+- `apiKey`: the key from the Empik seller panel. Keep it in `.env`.
+- `environment`: `production` (default) or `staging`. Any other value blocks the plugin instead of falling back to production.
+- `shopId`: only when the key's user has access to several shops.
+- `timeoutMs`: how long one Empik call may take, default 30000.
+- `catalog.regionId`, `catalog.salesChannelId`: where prices and products come from. Default: the first region in PLN and the default sales channel.
+- `catalog.stockBuffer`: units held back from Empik on every variant, default 0.
+- `catalog.leadTimeDays`, `catalog.logisticClass`, `catalog.stateCode`: days until shipping, the Empik logistic class code and the offer state code (default `11`, new) on offers the plugin creates. Default for the first two: what the shop has set on Empik. The connection check says whether Empik knows the class.
+- `catalog.additionalFields`: custom offer fields by code, the same on every offer the plugin creates, for example the GPSR fields `gpsr-entity-name`, `gpsr-address`, `gpsr-zip-code`, `gpsr-city`, `gpsr-country` and `gpsr-email`.
+- `catalog.intervalMinutes`: minutes between offer syncs, default 15.
+- `orders.intervalMinutes`: minutes between reads of orders, default 5.
 - `orders.shippingOptionId`: the Medusa shipping option imported orders get. Default: none, the shipping method is named after the Empik delivery.
-- `orders.carrierMap`: the Empik carrier per Medusa fulfillment provider id, when the provider name does not say it, for example `{ "manual_manual": "inpost" }`. Without it the carrier is guessed from the provider and the shipping method name, then from the Empik pickup point, else `other`.
-- `writes`: the hard switch of each writer (`products`, `stock`, `orders`, `orderStatus`, `hooks`). Default: all off in live mode, all on in demo mode.
-- `webhooks.url`, `webhooks.token`: the public https address of this backend and a shared secret of 32 to 400 characters (keep it in `.env`). Optional, see Webhooks.
-- `demo`: a simulated Empik API in the process, rows flagged demo. Nothing reaches Empik.
+- `orders.carrierMap`: the Empik carrier code per Medusa fulfillment provider id, when the provider name does not say it, for example `{ "manual_manual": "dpd" }`.
+- `writes`: the hard switch of each writer (`offers`, `stock`, `acceptance`, `orders`, `orderStatus`, `documents`). Default: all off in live mode, all on in demo mode.
+- `demo`: a simulated Empik in the process, rows flagged demo.
 
-## The catalog
+## Offers
 
-Every variant of the sales channel is one Empik product, known to Empik by the variant id (`externalId`), which never changes when a SKU does. The job `empik-sync-catalog` runs every `catalog.intervalMinutes` and soon after a product, variant or stock change (and "Sync now" in the admin):
+Every variant of the sales channel is one Empik offer. The variant SKU is the offer SKU, the EAN finds the product card. The job `empik-sync-catalog` runs every `catalog.intervalMinutes` and soon after a product, variant or stock change (and "Sync now" in the admin):
 
-- Name (up to 150 characters, cut at a word), HTML description, images (https only, never local addresses), the category path of the store, the options as attributes, the variants of one product grouped, the weight, the dispatch time and the delivery price list. A product is sent again only when this content changed (a hash per row).
-- Price (gross, calculated for the region) and stock (the channel's locations; a variant without managed stock counts as 999) go in batches of 100, only when they changed.
-- A variant with a problem (no title, no price, a price out of range, no images, no stock information, a description too long) is not sent; the admin says why in one sentence.
-- A variant that left the channel, or got a problem after it was on Empik, turns inactive on Empik. Empik has no delete; the plugin never archives, because archiving is final. A demo run never takes over products that are already on Empik in live mode.
+- An offer already on Empik under the same SKU is taken over, never doubled. The plugin changes only its quantity and price, the rest stays as you set it.
+- A variant without an offer gets one when Empik has a product card with its EAN, and the variant has a price and stock. Offers the plugin created are updated whole.
+- Quantity is the stock in the channel's locations, less the buffer, less the units of Empik orders not imported yet. A variant without managed stock counts as 999.
+- The price is gross, calculated for the region. Empik replaces the whole price setup of an offer when its price changes, so a discount set in the Empik panel is lost with it.
+- A variant with a problem (no SKU, no or wrong EAN, no card, no price, a net price, unknown stock, a SKU used twice) is not sent; the admin says why. An offer whose variant left the channel or got such a problem goes to quantity 0. The plugin never deletes offers.
+- Empik works through every file on its own time. The plugin reads the result and the error report, and only a confirmed line counts as done. A refused line is shown with Empik's reason and tried again after an hour, or as soon as the value changes.
 
-The products writer sends the content, the stock writer sends price and stock. Each one runs only while armed.
+**Product cards.** An offer needs a card, and the plugin does not create cards. Variants without one are listed, with a CSV file (SKU, EAN, title) for the Empik panel. Once the card appears, the offer follows on its own.
 
 ## Orders
 
-The job `empik-sync-orders` reads the Empik inbox of order changes every `orders.intervalMinutes` (sooner after a webhook) into `empik_order`: the Empik id, the statuses, the items and the delivery, without personal data. The changes are marked read on Empik only after they are saved, and only when the orders writer is armed. Empik answers the 500 oldest unread changes: while the orders writer is not armed, newer orders wait, and the run says so.
+The job `empik-sync-orders` reads the orders that changed on Empik into `empik_order`: ids, states, items and the delivery, without personal data. The first read goes 30 days back. Empik has no webhooks for sellers.
+
+### Accepted (the acceptance writer)
+
+An order whose every item is a variant of the store with enough stock is accepted whole. Anything else waits for a decision on the admin page: accept it anyway, or handle it in the Empik panel. The plugin never refuses an order.
 
 ### Into Medusa (the orders writer)
 
-When the orders writer is armed, every `purchased` Empik order becomes a Medusa order: the Empik prices, the address read fresh from Empik at import time, the shipping method, a captured payment for a purchase that is not cash on delivery. The order is placed like any other (reservations, `order.placed`), so invoicing and the ERP see it.
+An order Empik says is ready to ship becomes a Medusa order: the Empik prices, the address read fresh at import time, the pickup point code, the tax number for the invoice, a captured payment unless it is cash on delivery. It is placed like any other order (reservations, `order.placed`), so invoicing and the ERP see it.
 
 - One Medusa order per Empik order, also with two servers: the import is claimed in one SQL statement and the id of the Medusa draft is saved at once. An import that stopped halfway without that id waits for a person instead of risking a second order.
-- An item whose variant is gone, a missing address or a currency other than the region's holds the order for a person. A failed import is tried 5 times in all, with growing pauses, then waits for a person. "Retry" on the order puts it back.
-- The order is created with `no_notification` and `metadata.marketplace_order_ref` (`empik:<id>`): if your store sends its own confirmation e-mail on `order.placed`, skip the orders that have that key.
-- An order Empik cancels is cancelled in Medusa while nothing was shipped; a shipped one waits for a person.
+- Orders that were already being packed when the plugin read Empik for the first time wait for a person: somebody may have put them into the store by hand.
+- An item that matches no variant, an incomplete address, net prices or another currency hold the order. A failed import is tried 5 times with growing pauses, then waits for a person.
+- The order is created with `no_notification` and `metadata.marketplace_order_ref` (`empik:<id>`): if your store sends its own e-mail on `order.placed`, skip the orders that have that key.
+- An order cancelled on Empik is cancelled in Medusa while nothing was fulfilled; otherwise it waits for a person.
 
 ### Back to Empik (the order status writer)
 
-When the order status writer is armed, Empik hears what happens to imported orders: the Medusa order number and "in progress" right after the import, the carrier and parcel number with "sent" when a fulfillment ships in Medusa, "cancelled" when the order is cancelled in Medusa. A write Empik refuses 5 times waits for a person: "Resume the writes to Empik" on the order sends it again.
+When the whole order has shipped in Medusa, Empik gets the carrier and the parcel number, then "shipped". A shipment without a parcel number waits until it has one, and the order says so. Empik takes one parcel number per order. An order cancelled in Medusa is cancelled on Empik. A write Empik refuses 5 times waits for a person.
+
+### Invoices (the documents writer)
+
+Send the PDF (up to 8 MB) from the order page, or from your own invoicing code:
+
+```ts
+import { sendEmpikInvoiceWorkflow } from "@koda-plus/medusa-plugin-empik/workflows/empik/workflows"
+
+await sendEmpikInvoiceWorkflow(container).run({
+  input: { medusa_order_id, file_name: "FV-1-2026.pdf", pdf: base64 },
+})
+```
+
+The same file name is never attached twice. The plugin does not store the file.
+
+### Returns
+
+Returns are read and shown on the order, open ones are counted. Accept them and refund the buyer in the Empik panel.
 
 ## Writers
 
-Every write to Empik belongs to one writer: `products`, `stock`, `orders`, `orderStatus` and `hooks`. A run hands the Empik client only the writers that are armed, and the client refuses any write route whose writer it was not given, before the network.
+Every write belongs to one writer: `offers`, `stock`, `acceptance`, `orders`, `orderStatus` or `documents`. A run hands the Empik client only the writers that are armed, and the client refuses any write route whose writer it was not given, before the network.
 
-- A writer runs when the option allows it (`writes.<name>`) and a person armed it on the admin page. Switching between demo, the sandbox and production disarms it.
+- A writer runs when the option allows it (`writes.<name>`) and a person armed it on the admin page. Switching between demo, staging and production disarms it.
 - 5 failures in a row that are not about one item (Empik down, a refused key) stop the writer: the admin shows why, a person arms it again.
-- One catalog run and one orders run at a time across every process: a run holds a lease in the database.
+- One offer run and one order run at a time across every process: a run holds a lease in the database.
 
-## Webhooks
+## Not covered
 
-Optional: with `webhooks.url` and `webhooks.token` set and the hooks writer armed, "Register" on the admin page tells Empik to call `<url>/hooks/empik/<hook>` on new orders, order status changes and products that need a sync. A call only wakes the next run early (at most once in 30 seconds): its body is never trusted, the plugin reads Empik itself. A call without the right token gets 401. Polling keeps running, so a missed call costs at most one interval.
+- Creating product cards, refunds, accepting returns and messages with buyers: use the Empik panel.
+- Delivery charges and shop settings: Empik has no API for them.
+- Accepting part of an order, and several parcel numbers on one order.
 
 ## For Koda hosts (koda.integration/1)
 
 The plugin answers the Koda integration contract, read only (no Empik call):
 
 - `GET /admin/empik/integration`: who, the mode, the writers armed, the problems.
-- `GET /admin/empik/integration/summary?entity=order&id=...` (or `entity=product`, `ids=` up to 50): one line per Medusa order that came from Empik (where it stands between Medusa and Empik) and per product (its variants on Empik).
-- `GET /admin/empik/integration/attention?scope=orders|products|integration`: imports that wait for a person, status writes that need a person, variants kept off Empik by an error, writers stopped after failures.
+- `GET /admin/empik/integration/summary?entity=order&id=...` (or `entity=product`, `ids=` up to 50): one line per Medusa order that came from Empik and per product.
+- `GET /admin/empik/integration/attention?scope=orders|products|integration`: orders waiting for a decision, held imports, writes that need a person, open returns, variants kept off Empik, writers stopped after failures.
 
 ## Security
 
-The API key and the webhook token never leave the server: the admin API answers whether one is set and the host it talks to, never the key, and the key is masked in every error. The Empik client refuses any call outside a whitelist of reads and the write routes of the writers armed for it. The webhook token is compared in constant time. Personal data of buyers are never stored by the plugin; they live in the Medusa order once imported.
+The API key never leaves the server: the admin API answers whether one is set and the host it talks to, never the key, and the key is masked in every error. It is sent only to the two Empik hosts. The client refuses any call outside a list of reads and the write routes of the writers armed for it. Personal data of buyers are never stored by the plugin; they live in the Medusa order once imported.
 
 ## Uninstall
 
-Disarm the writers, remove the webhooks on the admin page, then remove the plugin from `medusa-config`. The tables `empik_product`, `empik_order` and `empik_writer` stay until you drop them; the Medusa orders stay as they are. Products already on Empik stay there: set them inactive in Panel Empik if you leave Empik.
+Set the quantities on Empik to 0 or close the shop in the panel if you stop selling there: without the plugin nobody keeps the stock in step. Disarm the writers and remove the plugin from `medusa-config`. The tables `empik_offer`, `empik_import`, `empik_order` and `empik_writer` stay until you drop them; the Medusa orders stay as they are.
 
 ## Compatibility
 
-Medusa 2.12 or later (tested on 2.15.3), Node 20 or later. The Empik Shop API as published on 2026-12-08.
+Medusa 2.12 or later (tested on 2.15.3), Node 20 or later.
 
 ## License
 

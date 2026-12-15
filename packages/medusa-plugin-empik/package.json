@@ -1,7 +1,7 @@
 {
   "name": "@koda-plus/medusa-plugin-empik",
   "version": "0.1.0",
-  "description": "Empik by Koda Plus: the Medusa catalog on Empik.pl with prices and stock kept in step, Empik orders imported exactly once as Medusa orders, seller status and tracking sent back, delivery price lists. Writers you arm, problems per variant, demo mode.",
+  "description": "Empik Marketplace by Koda Plus: Medusa variants as Empik offers with stock and prices kept in step, Empik orders accepted and imported exactly once as Medusa orders, parcel numbers, cancellations and invoices sent back, returns shown. Writers you arm, problems per variant, demo mode.",
   "author": {
     "name": "Koda Plus",
     "email": "kontakt@koda.plus",
@@ -24,7 +24,8 @@
     "medusa-plugin-other",
     "medusa",
     "empik",
-    "empik-api",
+    "empik-marketplace",
+    "mirakl",
     "marketplace",
     "order-import",
     "stock-sync",

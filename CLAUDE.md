@@ -1,12 +1,13 @@
 # CLAUDE.md: medusa-integrations
 
-Monorepo of the Koda Plus plugins for Medusa v2 (`Koda-Plus/medusa-integrations`). Twenty-two npm packages, each published on its own. Fifteen integrate an outside service and belong in the medusajs.com/integrations catalog; Compliance, Trade Credit, Packaging, Loyalty, Negotiations, Tasks and Coupons are our own modules (the catalog lists only third-party services, so they do not carry `medusa-plugin-integration`).
+Monorepo of the Koda Plus plugins for Medusa v2 (`Koda-Plus/medusa-integrations`). Twenty-three npm packages, each published on its own. Sixteen integrate an outside service and belong in the medusajs.com/integrations catalog; Compliance, Trade Credit, Packaging, Loyalty, Negotiations, Tasks and Coupons are our own modules (the catalog lists only third-party services, so they do not carry `medusa-plugin-integration`).
 
 | Package | Namespace | Module (container key) | Catalog |
 | --- | --- | --- | --- |
 | `packages/medusa-plugin-olx` | `olx` | `olx` | Other |
 | `packages/medusa-plugin-allegro` | `allegro` | `allegro` | Other |
 | `packages/medusa-plugin-inpost-marketplace` | `vonhalsky` | `vonhalsky` (InPost Von Halsky, the InPost marketplace, on the seller API 1.7.6) | Other |
+| `packages/medusa-plugin-empik` | `empik` | `empik` (Empik Marketplace, on the Mirakl seller API) | Other |
 | `packages/medusa-plugin-ceneo` | `ceneo` | `ceneo` (feed, Zaufane Opinie, Kup Teraz, CPC) | Other |
 | `packages/medusa-plugin-baselinker` | `baselinker` | `baselinker` | ERP |
 | `packages/medusa-plugin-subiekt-nexo` | `subiekt` | `subiekt_nexo` | ERP |

@@ -143,7 +143,7 @@ for (const p of packages) {
 
   /* 7. Example data: RFC 2606 domains, synthetic NIPs (warnings). */
   const NIP_OK = new Set(["1234563218", "0123456789", "1111111111"])
-  const SERVICE_DOMAINS = ["olx.com", "olx.pl", "allegro.pl", "allegro.com", "inpost.pl", "inpost.eu", "fakturownia.pl", "stripe.com", "resend.com", "kit.com", "convertkit.com", "baselinker.com", "insert.com.pl", "medusajs.com"]
+  const SERVICE_DOMAINS = ["olx.com", "olx.pl", "allegro.pl", "allegro.com", "inpost.pl", "inpost.eu", "fakturownia.pl", "stripe.com", "resend.com", "kit.com", "convertkit.com", "baselinker.com", "empik.com", "insert.com.pl", "medusajs.com"]
   const nipValid = (s) => {
     const w = [6, 5, 7, 2, 3, 4, 5, 6, 7]
     const d = s.split("").map(Number)
