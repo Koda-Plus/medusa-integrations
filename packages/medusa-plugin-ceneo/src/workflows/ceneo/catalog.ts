@@ -60,6 +60,11 @@ interface ProductRecord {
   variants?: Array<VariantRecord | null> | null
 }
 
+function metaText(meta: Record<string, unknown> | null | undefined, key: string): string | null {
+  const raw = meta && typeof meta === "object" ? meta[key] : null
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null
+}
+
 interface VariantRecord {
   id: string
   sku?: string | null
@@ -67,6 +72,7 @@ interface VariantRecord {
   ean?: string | null
   barcode?: string | null
   mid_code?: string | null
+  metadata?: Record<string, unknown> | null
   manage_inventory?: boolean | null
   allow_backorder?: boolean | null
 }
@@ -236,6 +242,7 @@ export async function loadFeedCatalog(query: QueryLike, o: ResolvedCeneoOptions,
         "variants.ean",
         "variants.barcode",
         "variants.mid_code",
+        "variants.metadata",
         "variants.manage_inventory",
         "variants.allow_backorder",
       ],
@@ -255,13 +262,15 @@ export async function loadFeedCatalog(query: QueryLike, o: ResolvedCeneoOptions,
       const categoryPath = pickCategory(categoryIds, paths)
       const brand = brandOf(p, brandSource)
       for (const v of list) {
+        /* The variant metadata backs up the product: catalogs that keep the brand and the manufacturer code per variant (`brand`, `mpn`). */
+        const vBrand = brand ?? (brandSource?.from === "metadata" ? brandOf({ metadata: v.metadata }, brandSource) : null)
         variants.push({
           id: v.id,
           sku: s(v.sku),
           title: s(v.title),
           ean: s(v.ean),
           barcode: s(v.barcode),
-          midCode: s(v.mid_code),
+          midCode: s(v.mid_code) ?? metaText(v.metadata, "mpn"),
           manageInventory: v.manage_inventory !== false,
           allowBackorder: v.allow_backorder === true,
           productId: p.id,
@@ -274,7 +283,7 @@ export async function loadFeedCatalog(query: QueryLike, o: ResolvedCeneoOptions,
           categoryPath,
           categoryIds,
           ceneoCategory: null,
-          brand,
+          brand: vBrand,
           price: null,
           available: undefined,
         })

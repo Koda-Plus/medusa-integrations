@@ -42,7 +42,7 @@ Every option is optional and nothing stops Medusa from starting. The admin page 
 - `feed.outOfStock`: `skip` (default) or `check` (`avail` 99).
 - `feed.intervalMinutes`: minutes between builds, default 30.
 - `feed.includeUnmapped`: `true` (default) sends a variant whose category has no Ceneo mapping with the Medusa path and a warning; `false` keeps it out of the file until it is mapped.
-- `feed.brand`: where the brand (`Marka`) comes from: `{ from: "metadata", key: "brand" }` (default), `{ from: "type" }`, `{ from: "collection" }`, `{ from: "tag", key: "Marka:" }` (the tag value after the prefix) or `false` for none.
+- `feed.brand`: where the brand (`Marka`) comes from: `{ from: "metadata", key: "brand" }` (default: the product metadata, then the variant metadata under the same key), `{ from: "type" }`, `{ from: "collection" }`, `{ from: "tag", key: "Marka:" }` (the tag value after the prefix) or `false` for none.
 - `reviews.accountGuid`, `reviews.workDays`: Zaufane Opinie, the account GUID from Panel Ceneo and the working days before the survey (0 to 21, default: Ceneo decides). See Zaufane Opinie below.
 - `apiKey`: the Ceneo API key from Panel Ceneo, for Kup Teraz and the bids.
 - `writes.orders`, `writes.status`, `writes.bids`, `writes.promo`: which writers may ever run. Default `false` (in demo `true`). A writer runs only when it is allowed here and a person armed it on the admin page. See Writers below.
@@ -67,7 +67,7 @@ What goes into the file:
 - One offer per variant of the published products in the sales channel. The id is the variant id (or the SKU); an id once used is never given to another variant.
 - The calculated price of the region, gross, in PLN. A store with net prices (B2B, VAT added in the cart) gets the VAT rates Medusa's tax module has for Poland added, the same way the store routes compute gross prices; without a tax region for Poland a net price keeps the variant out of the file.
 - `avail` and `stock` from the inventory of the channel's stock locations.
-- The Ceneo category path of the most specific mapped Medusa category (or the Medusa path, see `feed.includeUnmapped`), the images (thumbnail first, at most 20), the description (HTML cut at 100k characters, never inside a tag), `Marka`, `EAN` and `Kod producenta`.
+- The Ceneo category path of the most specific mapped Medusa category (or the Medusa path, see `feed.includeUnmapped`), the images (thumbnail first, at most 20), the description (HTML cut at 100k characters, never inside a tag), `Marka`, `EAN` and `Kod producenta` (the variant's MID code, else its metadata `mpn`, else the SKU). A variant without an EAN gets no warning when it has a brand and a MID code or `mpn`: Ceneo identifies such a product by the brand and the manufacturer's code (own-brand goods, merch).
 
 Every variant left out has its reason on its offer row (a missing price, a missing handle for the address, a SKU used twice, and so on).
 

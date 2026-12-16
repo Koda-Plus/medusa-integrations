@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-16)
 
 ### Changed
 
+- `feed.brand` from metadata reads the variant metadata when the product has no brand, so catalogs that keep `brand` per variant get `Marka`.
+- `Kod producenta` takes the variant metadata `mpn` when the MID code is empty.
+- No `ean_missing` warning for a variant with a brand and a manufacturer code (MID code or `mpn`): Ceneo identifies it by the two. A SKU alone still warns.
 - The plugin tile in the page header is 30 px, up from 28.
 - New plugin tile: the Ceneo "C" in white on Ceneo orange, in place of the orange letter on a white tile.
 

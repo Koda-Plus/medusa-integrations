@@ -301,8 +301,16 @@ export function buildOfferDraft(v: CatalogVariant, o: ResolvedFeedOptions): Offe
     if (brand) draft.attrs.push(["Marka", cutChars(oneLine(brand), LIMITS.attributes)])
     else add("brand_missing")
   }
+  /*
+   * No EAN is fine when the brand plus the manufacturer's own code identify
+   * the product (own-brand goods, merch): Ceneo matches on either. A SKU
+   * alone is not a manufacturer code, so it does not count.
+   */
   const ean = text(v.ean) ?? text(v.barcode)
-  if (ean === null) add("ean_missing")
+  const identified = Boolean(o.brand && text(v.brand) && text(v.midCode))
+  if (ean === null) {
+    if (!identified) add("ean_missing")
+  }
   else if (!isGtin(ean)) add("ean_invalid", ean)
   else draft.attrs.push(["EAN", ean])
   const code = text(v.midCode) ?? text(v.sku)

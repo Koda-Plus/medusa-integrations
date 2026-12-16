@@ -112,8 +112,16 @@ test("feed: images are absolute, unique and at most 20; EAN is checked", () => {
   assert.deepEqual(d.problems.map((p) => p.code), ["image_url_invalid", "images_cut"])
   assert.deepEqual(codes(variant({ images: [] })), ["image_missing"])
   assert.deepEqual(codes(variant({ ean: "123", barcode: null })), ["ean_invalid"])
-  assert.deepEqual(codes(variant({ ean: null, barcode: null })), ["ean_missing"])
+  assert.deepEqual(codes(variant({ ean: null, barcode: null, midCode: null })), ["ean_missing"])
   assert.deepEqual(codes(variant({ categoryPath: null, ceneoCategory: null })), ["category_missing"])
+})
+
+test("feed: brand plus a manufacturer code stand in for a missing EAN, a SKU alone does not", () => {
+  const d = buildOfferDraft(variant({ ean: null, barcode: null, midCode: "KS-CLT-HOD" }), feed())
+  assert.deepEqual(d.problems, [])
+  assert.deepEqual(d.attrs, [["Marka", "Ćmielów"], ["Kod producenta", "KS-CLT-HOD"]])
+  assert.deepEqual(codes(variant({ ean: null, barcode: null, midCode: "MID-1", brand: null })), ["brand_missing", "ean_missing"])
+  assert.deepEqual(codes(variant({ ean: null, barcode: null, midCode: null, sku: "SKU-1" })), ["ean_missing"])
 })
 
 test("feed: two variants wanting one id both lose it", () => {
