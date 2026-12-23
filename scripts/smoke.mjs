@@ -13,8 +13,9 @@
  * For each Medusa version: packs every package (from a clean worktree of
  * HEAD unless --from-tree, so uncommitted files never leak in), creates an
  * app with the packages installed from their tarballs and registered in
- * demo mode (the fulfillment providers of InPost and DPD and the notification
- * provider of E-mails and the file provider of Bunny too), runs the migrations on a throwaway Postgres,
+ * demo mode (the fulfillment providers of InPost and DPD, the notification
+ * provider of E-mails and the file provider of Bunny too), runs the
+ * migrations on a throwaway Postgres,
  * checks that every plugin's tables exist, builds the app with its admin,
  * starts it, signs in, reads every plugin's koda.integration/1 routes and
  * opens every plugin page in a headless Chromium (no page errors allowed).

@@ -50,7 +50,7 @@ const en = {
     unusedHint: "in Medusa",
     unknown: "not checked",
     traffic: "Traffic, 30 days",
-    trafficHint: "{{rate}} % from the cache",
+    trafficHint: "{{rate}}% from the cache",
     trafficOff: "Off",
     trafficOffHint: "needs an API key",
     none: "nothing to do",
@@ -159,7 +159,7 @@ const en = {
   widget: { title: "Photos on Bunny", open: "All files", none: "No photos yet", good: "{{bunny}} of {{photos}} on Bunny" },
   traffic: {
     title: "CDN traffic",
-    points: { days: "Last 30 days", requests: "{{count}} requests", cache: "{{rate}} % from the cache", cost: "{{cost}} USD this month" },
+    points: { days: "Last 30 days", requests: "{{count}} requests", cache: "{{rate}}% from the cache", cost: "{{cost}} USD this month" },
     max: "Busiest day: {{value}}",
     bytes: "Data",
     requests: "Requests",
